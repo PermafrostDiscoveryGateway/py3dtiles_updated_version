@@ -48,7 +48,7 @@ an entire tileset. Here is the current state of the properties supported by Py3d
 - |uncheck| `groups` (version 1.1)
 - |uncheck| `metadata` (version 1.1)
 - |check| `geometricError`
-- |check| `root` (the name in Py3dtiles is `root_tile`)
+- |check| `root`
 - |check| `extensionsUsed`
 - |check| `extensionsRequired`
 - |check| `extensions`
@@ -62,8 +62,8 @@ an entire tileset. Here is the current state of the properties supported by Py3d
     >>>
     >>> tileset = TileSet()
     >>>
-    >>> # when creating a tileset from scratch, the first tile (named root_tile) is initialized
-    >>> tileset.root_tile
+    >>> # when creating a tileset from scratch, the first tile (named root) is initialized
+    >>> tileset.root
     <py3dtiles.tileset.tile.Tile object at 0x...>
 
 **Read and write a tileset:**
@@ -260,7 +260,7 @@ This basic example aims to show a set of methods to create, manipulate and write
     >>>
     >>> # Create the tileset
     >>> tileset = TileSet()
-    >>> tileset.root_tile = root_tile
+    >>> tileset.root = root_tile
     >>> tileset_path = Path("my3dtiles2/tileset.json")
     >>> tileset_path.parent.mkdir()
     >>> tileset.write_to_directory(tileset_path)

@@ -32,16 +32,16 @@ def merge(
 
     global_tileset = TileSet()
     for tileset in tilesets:
-        bounding_volume = copy.deepcopy(tileset.root_tile.bounding_volume)
+        bounding_volume = copy.deepcopy(tileset.root.bounding_volume)
         if bounding_volume is None:
             raise BoundingVolumeMissingException(
                 "The root tile of all tilesets should have a bounding volume"
             )
 
-        bounding_volume.transform(tileset.root_tile.transform)
+        bounding_volume.transform(tileset.root.transform)
 
         tile = Tile(
-            geometric_error=tileset.root_tile.geometric_error,
+            geometric_error=tileset.root.geometric_error,
             bounding_volume=bounding_volume,
             refine_mode="REPLACE",
         )
@@ -50,15 +50,15 @@ def merge(
         else:
             tile.tile_content = tileset
 
-        global_tileset.root_tile.add_child(tile)
+        global_tileset.root.add_child(tile)
 
     biggest_geometric_error = 0.0
-    for child in global_tileset.root_tile.children:
+    for child in global_tileset.root.children:
         biggest_geometric_error = max(biggest_geometric_error, child.geometric_error)
 
     global_tileset.geometric_error = biggest_geometric_error
-    global_tileset.root_tile.geometric_error = biggest_geometric_error
-    global_tileset.root_tile.set_refine_mode("REPLACE")
+    global_tileset.root.geometric_error = biggest_geometric_error
+    global_tileset.root.set_refine_mode("REPLACE")
 
     return global_tileset
 
@@ -104,16 +104,16 @@ def build_tileset_quadtree(
     if len(tileset_insides) == 1 or quadtree_diag < 1:
         # apply transform to boundingVolume
         tileset = tileset_insides[0]
-        bvb = copy.deepcopy(tileset.root_tile.bounding_volume)
+        bvb = copy.deepcopy(tileset.root.bounding_volume)
         if bvb is None:
             raise InvalidTilesetError(
                 "The root tile of the tileset must have a bounding volume."
             )
-        if tileset.root_tile.transform is not None:
-            bvb.transform(tileset.root_tile.transform)
+        if tileset.root.transform is not None:
+            bvb.transform(tileset.root.transform)
 
         tile = Tile(
-            geometric_error=tileset.root_tile.geometric_error,
+            geometric_error=tileset.root.geometric_error,
             transform=inv_base_transform,
             bounding_volume=bvb,
         )
@@ -137,7 +137,7 @@ def build_tileset_quadtree(
             if r is not None:
                 children.append(r)
 
-        main_root_tile = tileset_insides[0].root_tile
+        main_root_tile = tileset_insides[0].root
         union_aabb = copy.deepcopy(main_root_tile.bounding_volume)
         if union_aabb is None:
             raise InvalidTilesetError(
@@ -154,10 +154,10 @@ def build_tileset_quadtree(
         max_point_count = 50000
         point_count = 0
         for tileset in tileset_insides:
-            if tileset.root_tile.tile_content is not None:
-                root_tile_content = tileset.root_tile.tile_content
+            if tileset.root.tile_content is not None:
+                root_tile_content = tileset.root.tile_content
             elif tileset_paths is not None:
-                root_tile_content = tileset.root_tile.get_or_fetch_content(
+                root_tile_content = tileset.root.get_or_fetch_content(
                     tileset_paths[tileset]
                 )
             else:
@@ -173,7 +173,7 @@ def build_tileset_quadtree(
         ratio = min(0.5, max_point_count / point_count)
 
         for tileset in tileset_insides:
-            root_tile = tileset.root_tile
+            root_tile = tileset.root
             root_tile_content = root_tile.tile_content
             if not isinstance(root_tile_content, Pnts):
                 raise TilerException(
@@ -209,7 +209,7 @@ def build_tileset_quadtree(
         tile = Tile(
             refine_mode="REPLACE",
             geometric_error=max(
-                [tileset.root_tile.geometric_error for tileset in tileset_insides]
+                [tileset.root.geometric_error for tileset in tileset_insides]
             )
             / ratio,
         )
@@ -231,14 +231,14 @@ def merge_with_pnts_content(
 
     for tileset in tilesets:
         # apply transformation
-        if tileset.root_tile.bounding_volume is None:
+        if tileset.root.bounding_volume is None:
             raise BoundingVolumeMissingException(
                 "The root tile should have a bounding volume."
             )
 
-        bounding_box = copy.deepcopy(tileset.root_tile.bounding_volume)
-        if tileset.root_tile.transform is not None:
-            bounding_box.transform(tileset.root_tile.transform)
+        bounding_box = copy.deepcopy(tileset.root.bounding_volume)
+        if tileset.root.transform is not None:
+            bounding_box.transform(tileset.root.transform)
 
         global_bounding_volume.add(bounding_box)
 
@@ -247,7 +247,7 @@ def merge_with_pnts_content(
     corners = global_bounding_volume.get_corners()
     aabb = np.array((corners[0], corners[-1]))
 
-    base_transform = tilesets[0].root_tile.transform
+    base_transform = tilesets[0].root.transform
     inv_base_transform = np.linalg.inv(base_transform)
 
     # build hierarchical structure
@@ -260,7 +260,7 @@ def merge_with_pnts_content(
 
     result.transform = base_transform
     tileset = TileSet(geometric_error=float(np.linalg.norm((aabb[1] - aabb[0])[0:3])))
-    tileset.root_tile = result
+    tileset.root = result
 
     return tileset
 
@@ -287,9 +287,7 @@ def merge_from_files(
         tilesets.append(TileSet.from_file(path))
 
     not_only_pnts = force_universal_merger or any(
-        not isinstance(
-            tileset.root_tile.get_or_fetch_content(tileset_path.parent), Pnts
-        )
+        not isinstance(tileset.root.get_or_fetch_content(tileset_path.parent), Pnts)
         for tileset_path, tileset in zip(tileset_paths, tilesets)
     )
 

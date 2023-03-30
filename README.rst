@@ -76,7 +76,7 @@ API basic example
     >>> from py3dtiles.tileset.tileset import TileSet
     >>>
     >>> tileset = TileSet.from_file(Path("tests/fixtures/tiles/tileset.json"))
-    >>> all_tiles = (tileset.root_tile, *tileset.root_tile.get_all_children())
+    >>> all_tiles = (tileset.root, *tileset.root.get_all_children())
     >>> for tile in all_tiles:
     ...     if not tile.has_content():
     ...         continue

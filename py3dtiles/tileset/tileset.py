@@ -51,7 +51,7 @@ class TileSet(RootProperty[TilesetDictType]):
         super().__init__()
         self.asset = Asset(version="1.0")
         self.geometric_error: GeometricErrorType = geometric_error
-        self.root_tile = Tile()
+        self.root = Tile()
         self.root_uri = root_uri
         self.extensions_used: set[str] = set()
         self.extensions_required: set[str] = set()
@@ -61,7 +61,7 @@ class TileSet(RootProperty[TilesetDictType]):
         tileset = cls(geometric_error=tileset_dict["geometricError"])
 
         tileset.asset = Asset.from_dict(tileset_dict["asset"])
-        tileset.root_tile = Tile.from_dict(tileset_dict["root"])
+        tileset.root = Tile.from_dict(tileset_dict["root"])
         tileset.set_properties_from_dict(tileset_dict)
 
         if "extensionsUsed" in tileset_dict:
@@ -84,7 +84,7 @@ class TileSet(RootProperty[TilesetDictType]):
     def get_all_tile_contents(
         self,
     ) -> Generator[TileContent | TileSet, None, None]:
-        tiles = [self.root_tile] + self.root_tile.get_all_children()
+        tiles = [self.root] + self.root.get_all_children()
         for tile in tiles:
             yield tile.get_or_fetch_content(self.root_uri)
 
@@ -99,7 +99,7 @@ class TileSet(RootProperty[TilesetDictType]):
         If False, the linked tilesets in tiles won't be removed.
         """
         tileset_path.unlink()
-        self.root_tile.delete_on_disk(tileset_path.parent, delete_sub_tileset)
+        self.root.delete_on_disk(tileset_path.parent, delete_sub_tileset)
 
     def write_to_directory(self, tileset_path: Path, overwrite: bool = False) -> None:
         """
@@ -125,8 +125,8 @@ class TileSet(RootProperty[TilesetDictType]):
         # Prior to writing the TileSet, the future location of the enclosed
         # Tile's content (set as their respective TileContent uri) must be
         # specified:
-        all_tiles = self.root_tile.get_all_children()
-        all_tiles.append(self.root_tile)
+        all_tiles = self.root.get_all_children()
+        all_tiles.append(self.root)
         for tile in all_tiles:
             if tile.tile_content is not None:
                 tile.write_content(tileset_path.parent)
@@ -144,10 +144,10 @@ class TileSet(RootProperty[TilesetDictType]):
         Convert to json string possibly mentioning used schemas
         """
         # Make sure the TileSet is aligned with its children Tiles.
-        self.root_tile.sync_bounding_volume_with_children()
+        self.root.sync_bounding_volume_with_children()
 
         tileset_dict: TilesetDictType = {
-            "root": self.root_tile.to_dict(),
+            "root": self.root.to_dict(),
             "asset": self.asset.to_dict(),
             "geometricError": self.geometric_error,
         }

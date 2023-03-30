@@ -31,7 +31,7 @@ def tileset() -> TileSet:
     # The following line is thus just here ot test the "callability" of
     # set_refine_mode():
     root_tile.set_refine_mode("ADD")
-    tile_set.root_tile = root_tile
+    tile_set.root = root_tile
 
     extension = MockExtension("Test")
     tile_set.extensions[extension.name] = extension
@@ -51,11 +51,9 @@ def tileset_on_disk_with_sub_tileset_path() -> Generator[Path, None, None]:
     sub_tileset = TileSet.from_file(sub_tileset_path)
 
     tileset = TileSet()
-    tileset.root_tile.content_uri = Path("tileset.json")
-    tileset.root_tile.bounding_volume = copy.deepcopy(
-        sub_tileset.root_tile.bounding_volume
-    )
-    tileset.root_tile.transform = copy.deepcopy(sub_tileset.root_tile.transform)
+    tileset.root.content_uri = Path("tileset.json")
+    tileset.root.bounding_volume = copy.deepcopy(sub_tileset.root.bounding_volume)
+    tileset.root.transform = copy.deepcopy(sub_tileset.root.transform)
     tileset.write_as_json(main_tileset_path)
 
     yield main_tileset_path
@@ -68,7 +66,7 @@ def test_constructor() -> None:
     assert tile_set.asset.to_dict() == {"version": "1.0"}
     assert tile_set.extensions == {}
     assert tile_set.geometric_error == 500
-    assert isinstance(tile_set.root_tile, Tile)
+    assert isinstance(tile_set.root, Tile)
 
 
 def test_to_dict(tileset: TileSet) -> None:
