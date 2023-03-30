@@ -11,7 +11,7 @@ from .b3dm import B3dm
 from .pnts import Pnts
 
 if TYPE_CHECKING:
-    from py3dtiles.tileset.content import TileContent
+    from py3dtiles.tileset.binary_content import TileContent
 
 __all__ = ["read_binary_tile_content"]
 

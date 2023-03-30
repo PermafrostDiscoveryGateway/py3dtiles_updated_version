@@ -10,7 +10,7 @@ import pytest
 from py3dtiles.convert import convert
 from py3dtiles.exceptions import InvalidTilesetError, TilerException
 from py3dtiles.tileset import BoundingVolumeBox, Tile
-from py3dtiles.tileset.content import (
+from py3dtiles.tileset.binary_content import (
     Pnts,
     PntsBody,
     PntsHeader,

@@ -9,9 +9,9 @@ import numpy.typing as npt
 
 from py3dtiles.exceptions import InvalidTilesetError, Py3dtilesException, TilerException
 from py3dtiles.typing import RefineType, TileDictType
+from .binary_content import read_binary_tile_content, TileContent
 from .bounding_volume import BoundingVolume
 from .bounding_volume_box import BoundingVolumeBox
-from .content import read_binary_tile_content, TileContent
 from .root_property import RootProperty
 
 if TYPE_CHECKING:

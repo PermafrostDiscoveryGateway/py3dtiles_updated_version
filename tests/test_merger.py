@@ -9,7 +9,7 @@ import pytest
 from py3dtiles.convert import convert
 from py3dtiles.merger import merge, merge_from_files, merge_with_pnts_content
 from py3dtiles.tileset import BoundingVolumeBox, TileSet
-from py3dtiles.tileset.content import Pnts, read_binary_tile_content
+from py3dtiles.tileset.binary_content import Pnts, read_binary_tile_content
 
 DATA_DIRECTORY = Path(__file__).parent / "fixtures"
 

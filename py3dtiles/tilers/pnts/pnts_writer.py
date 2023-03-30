@@ -9,7 +9,7 @@ import numpy as np
 import numpy.typing as npt
 
 import py3dtiles
-from py3dtiles.tileset.content import Pnts
+from py3dtiles.tileset.binary_content import Pnts
 from py3dtiles.utils import node_name_to_path
 
 if TYPE_CHECKING:

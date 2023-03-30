@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from py3dtiles.tilers.b3dm.wkb_utils import TriangleSoup
-from py3dtiles.tileset.content import B3dm, GlTF, read_binary_tile_content
+from py3dtiles.tileset.binary_content import B3dm, GlTF, read_binary_tile_content
 
 
 class TestTileContentReader(unittest.TestCase):

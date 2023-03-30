@@ -8,7 +8,7 @@ from .utils import number_of_points_in_tileset
 __all__ = [
     "BoundingVolume",
     "BoundingVolumeBox",
-    "content",
+    "binary_content",
     "extension",
     "number_of_points_in_tileset",
     "RootProperty",

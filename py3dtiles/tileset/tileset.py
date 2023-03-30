@@ -9,7 +9,7 @@ from .root_property import RootProperty
 from .tile import Tile
 
 if TYPE_CHECKING:
-    from .content import TileContent
+    from .binary_content import TileContent
     from typing_extensions import Self
 
 

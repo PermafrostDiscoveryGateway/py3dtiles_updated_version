@@ -11,8 +11,8 @@ from py3dtiles.exceptions import (
     InvalidTilesetError,
     TilerException,
 )
+from py3dtiles.tileset.binary_content import Pnts
 from py3dtiles.tileset.bounding_volume_box import BoundingVolumeBox
-from py3dtiles.tileset.content import Pnts
 from py3dtiles.tileset.tile import Tile
 from py3dtiles.tileset.tileset import TileSet
 from py3dtiles.utils import split_aabb

@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from py3dtiles.tileset.content import read_binary_tile_content
+from py3dtiles.tileset.binary_content import read_binary_tile_content
 
 
 def main(args: argparse.Namespace) -> None:

@@ -10,7 +10,7 @@ from py3dtiles.exceptions import Invalid3dtilesError
 from py3dtiles.typing import BatchTableHeaderDataType
 
 if TYPE_CHECKING:
-    from py3dtiles.tileset.content import TileContentHeader
+    from py3dtiles.tileset.binary_content import TileContentHeader
 
 COMPONENT_TYPE_NUMPY_MAPPING = {
     "BYTE": np.int8,

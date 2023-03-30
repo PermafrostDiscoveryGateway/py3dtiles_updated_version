@@ -5,8 +5,8 @@ import numpy as np
 import numpy.typing as npt
 
 from py3dtiles.exceptions import Invalid3dtilesError
-from py3dtiles.tileset.content import PntsHeader
-from py3dtiles.tileset.content.batch_table import (
+from py3dtiles.tileset.binary_content import PntsHeader
+from py3dtiles.tileset.binary_content.batch_table import (
     BatchTable,
     BatchTableBody,
     BatchTableHeader,

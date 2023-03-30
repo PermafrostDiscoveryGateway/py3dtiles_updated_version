@@ -11,7 +11,7 @@ from py3dtiles.exceptions import InvalidPntsError
 from py3dtiles.typing import FeatureTableHeaderDataType
 
 if TYPE_CHECKING:
-    from py3dtiles.tileset.content import PntsHeader
+    from py3dtiles.tileset.binary_content import PntsHeader
 
 
 class SemanticPoint(Enum):

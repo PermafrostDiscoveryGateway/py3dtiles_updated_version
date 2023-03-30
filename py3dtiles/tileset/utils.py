@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from .content import read_binary_tile_content
+from .binary_content import read_binary_tile_content
 
 
 def number_of_points_in_tileset(tileset_path: Path) -> int:
