@@ -10,9 +10,9 @@ import numpy.typing as npt
 from py3dtiles.exceptions import InvalidTilesetError, TilerException
 from py3dtiles.typing import RefineType, TileDictType
 from .bounding_volume import BoundingVolume
-from .bounding_volume_box import BoundingVolumeBox
 from .content import Content
 from .root_property import RootProperty
+from .utils import get_bounding_volume_from_dict
 
 DEFAULT_TRANSFORMATION = np.identity(4, dtype=np.float64)
 DEFAULT_TRANSFORMATION.setflags(write=False)
@@ -39,16 +39,12 @@ class Tile(RootProperty[TileDictType]):
 
     @classmethod
     def from_dict(cls, tile_dict: TileDictType) -> Tile:
-        if "box" in tile_dict["boundingVolume"]:
-            bounding_volume = BoundingVolumeBox.from_dict(tile_dict["boundingVolume"])  # type: ignore [arg-type]
-        elif (
-            "region" in tile_dict["boundingVolume"]
-            or "sphere" in tile_dict["boundingVolume"]
-        ):
-            raise NotImplementedError(
-                "The support of bounding volume region and sphere is not implemented yet"
-            )
-        else:
+
+        bounding_volume = None
+        if (bounding_volume_dict := tile_dict.get("boundingVolume")) is not None:
+            bounding_volume = get_bounding_volume_from_dict(bounding_volume_dict)
+
+        if bounding_volume is None:
             raise InvalidTilesetError(
                 f"The bounding volume {list(tile_dict['boundingVolume'].keys())[0]} is unknown"
             )

@@ -7,8 +7,8 @@ from py3dtiles.exceptions import InvalidTilesetError, Py3dtilesException, TilerE
 from py3dtiles.typing import ContentType
 from .binary_content import read_binary_tile_content, TileContent
 from .bounding_volume import BoundingVolume
-from .bounding_volume_box import BoundingVolumeBox
 from .root_property import RootProperty
+from .utils import get_bounding_volume_from_dict
 
 if TYPE_CHECKING:
     from typing_extensions import Self
@@ -35,20 +35,10 @@ class Content(RootProperty[ContentType]):
 
         content.set_properties_from_dict(content_dict)
 
-        if "boundingVolume" in content_dict:
-            if "box" in content_dict["boundingVolume"]:
-                content.bounding_volume = BoundingVolumeBox.from_dict(content_dict["boundingVolume"])  # type: ignore [arg-type]
-            elif (
-                "region" in content_dict["boundingVolume"]
-                or "sphere" in content_dict["boundingVolume"]
-            ):
-                raise NotImplementedError(
-                    "The support of bounding volume region and sphere is not implemented yet"
-                )
-            else:
-                raise InvalidTilesetError(
-                    f"The bounding volume {list(content_dict['boundingVolume'].keys())[0]} is unknown"
-                )
+        if (bounding_volume_dict := content_dict.get("boundingVolume")) is not None:
+            content.bounding_volume = get_bounding_volume_from_dict(
+                bounding_volume_dict
+            )
 
         if "group" in content_dict:
             content.group = int(content_dict["group"])
