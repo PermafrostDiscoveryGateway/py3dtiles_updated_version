@@ -99,36 +99,45 @@ Tile class
 
 The Tile class represents a tile in the `tileset.json`. It will contain the properties defined by the standard:
 
-- |check| boundingVolume (only the bounding volume box)
-- |uncheck| viewerRequestVolume
-- |check| geometricError
-- |check| refine
-- |check| transform
-- |check| content
-    - |check| uri
-    - |check| boundingVolume (partially)
-- |uncheck| contents (version 1.1)
-- |uncheck| metadata (version 1.1)
-- |uncheck| implicitTiling (version 1.1)
-- |check| children
+- |check| `boundingVolume` (only the bounding volume box)
+- |uncheck| `viewerRequestVolume`
+- |check| `geometricError`
+- |check| `refine`
+- |check| `transform`
+- |check| `content`
+- |uncheck| `contents` (version 1.1)
+- |uncheck| `metadata` (version 1.1)
+- |uncheck| `implicitTiling` (version 1.1)
+- |check| `children`
 - |check| `extensions`
 - |check| `extras`
 
-.. warning::
-    In py3dtiles the content data and the content uri are in 2 separate variables.
+
+**Content**
+
+- |check| `boundingVolume` (only the bounding volume box)
+- |check| `uri`
+- |uncheck| `metadata` (version 1.1)
+- |uncheck| `group` (version 1.1)
+- |check| `extension`
+- |check| `extras`
+
+In the class Content, there is another attribute called `content_ref` to store the tile content.
 
 .. code-block:: python
 
     >>> from pathlib import Path
     >>>
-    >>> from py3dtiles.tileset import Tile
+    >>> from py3dtiles.tileset import Content, Tile
     >>> from py3dtiles.tileset.binary_content import read_binary_tile_content
     >>>
     >>> tile = Tile()
-    >>> # the pnts is loaded and linked to the tile
-    >>> tile.tile_content = read_binary_tile_content(Path("tests/fixtures/pointCloudRGB.pnts"))
-    >>> # the uri that will be written in the tileset.json (and the path where the pnts will be writen)
-    >>> tile.content_uri = Path("tiles/1.pnts")
+    >>> # the pnts is loaded and linked to the content
+    >>> content = Content(
+    ...     content_ref=read_binary_tile_content(Path("tests/fixtures/pointCloudRGB.pnts")),
+    ...     # the uri that will be written in the tileset.json (and the path where the pnts will be writen)
+    ...     uri=Path("tiles/1.pnts")
+    ... )
 
 
 Bounding volume
@@ -218,7 +227,7 @@ This basic example aims to show a set of methods to create, manipulate and write
     >>> import laspy
     >>> import numpy as np
     >>>
-    >>> from py3dtiles.tileset import Tile, TileSet
+    >>> from py3dtiles.tileset import Content, Tile, TileSet
     >>> from py3dtiles.tileset.binary_content import Pnts
     >>> from py3dtiles.tileset.binary_content.feature_table import FeatureTableHeader, SemanticPoint
     >>>
@@ -233,8 +242,11 @@ This basic example aims to show a set of methods to create, manipulate and write
     >>> feature_table_header = FeatureTableHeader.from_semantic(
     ...     SemanticPoint.POSITION, None, None, nb_points = 100
     ... )
-    >>> root_tile = Tile(refine_mode="REPLACE", content_uri=Path("root.pnts"))
-    >>> root_tile.tile_content = Pnts.from_features(feature_table_header, positions.flatten())
+    >>> root_tile = Tile(refine_mode="REPLACE")
+    >>> root_tile.content = Content(
+    ...     uri=Path("root.pnts"),
+    ...     content_ref=Pnts.from_features(feature_table_header, positions.flatten())
+    ... )
     >>> root_tile.bounding_volume = BoundingVolumeBox()
     >>> root_tile.bounding_volume.set_from_points(positions)
     >>>
@@ -252,8 +264,11 @@ This basic example aims to show a set of methods to create, manipulate and write
     ...     feature_table_header = FeatureTableHeader.from_semantic(
     ...         SemanticPoint.POSITION, None, None, nb_points = len(point_part)
     ...     )
-    ...     tile = Tile(content_uri=Path(f"{start}.pnts"))
-    ...     tile.tile_content = Pnts.from_features(feature_table_header, positions.flatten())
+    ...     tile = Tile()
+    ...     tile.content = Content(
+    ...         uri=Path(f"{start}.pnts"),
+    ...         content_ref=Pnts.from_features(feature_table_header, positions.flatten())
+    ...     )
     ...     tile.bounding_volume = BoundingVolumeBox()
     ...     tile.bounding_volume.set_from_points(positions)
     ...     root_tile.add_child(tile)

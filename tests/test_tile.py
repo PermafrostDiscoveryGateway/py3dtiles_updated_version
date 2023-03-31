@@ -15,6 +15,7 @@ from py3dtiles.tileset.binary_content import (
     PntsBody,
     PntsHeader,
 )
+from py3dtiles.tileset.content import Content
 
 DATA_DIRECTORY = Path(__file__).parent / "fixtures"
 
@@ -33,55 +34,51 @@ class TestTileContentManagement:
     def test_init_without_data(self, tmp_dir: Path) -> None:
         tile = Tile()
 
-        assert tile.tile_content is None
-        assert tile.content_uri is None
-        with pytest.raises(
-            RuntimeError, match="Cannot load a tile without a content_uri"
-        ):
-            tile.get_or_fetch_content(tmp_dir)
+        assert tile.content is None
 
     def test_with_tile_content(self, tmp_dir: Path) -> None:
         tile = Tile()
 
         pnts = Pnts(PntsHeader(), PntsBody())
-        tile.tile_content = pnts
+        tile.content = Content(content_ref=pnts)
 
-        assert tile.get_or_fetch_content(None) == pnts
-        assert tile.content_uri is None
+        assert tile.content.get_or_fetch_object(None) == pnts
+        assert tile.content.uri is None
 
     def test_with_path_content(self, tmp_dir: Path) -> None:
         tile_path = Path("r.pnts")
-        tile = Tile(content_uri=tile_path)
+        tile = Tile()
+        tile.content = Content(uri=tile_path)
 
-        assert tile.tile_content is None
-        assert isinstance(tile.get_or_fetch_content(tmp_dir), Pnts)
-        assert isinstance(tile.tile_content, Pnts)
+        assert tile.content.content_ref is None
+        assert isinstance(tile.content.get_or_fetch_object(tmp_dir), Pnts)
+        assert isinstance(tile.content.content_ref, Pnts)
 
     def test_write(self, tmp_dir: Path) -> None:
         tile = Tile()
         pnts = Pnts(PntsHeader(), PntsBody())
-        tile.tile_content = pnts
+        tile.content = Content(content_ref=pnts)
 
         with pytest.raises(
-            TilerException, match="tile.content_uri is None, cannot write tile content"
+            TilerException, match="content.uri is None, cannot write the content ref"
         ):
-            tile.write_content(tmp_dir)
+            tile.content.write_content(tmp_dir)
 
-        tile.content_uri = Path("rr.pnts")
+        tile.content.uri = Path("rr.pnts")
         with pytest.raises(
-            ValueError, match="No root_uri given and tile.content_uri is not absolute"
+            ValueError, match="No root_uri given and content.uri is not absolute"
         ):
-            tile.write_content(None)
+            tile.content.write_content(None)
 
-        tile.write_content(tmp_dir)
-        assert (tmp_dir / tile.content_uri).exists()
+        tile.content.write_content(tmp_dir)
+        assert (tmp_dir / tile.content.uri).exists()
 
-        tile.tile_content = None
+        tile.content.content_ref = None
         with pytest.raises(
             TilerException,
-            match="The tile has no tile content. A tile content should be added in the tile.",
+            match=r"The content has no content ref. A ref \(TileContent or TileSet\) should be added in the content.",
         ):
-            tile.write_content(tmp_dir)
+            tile.content.write_content(tmp_dir)
 
 
 class TestTile:

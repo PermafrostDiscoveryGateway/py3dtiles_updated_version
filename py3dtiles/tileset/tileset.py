@@ -86,7 +86,8 @@ class TileSet(RootProperty[TilesetDictType]):
     ) -> Generator[TileContent | TileSet, None, None]:
         tiles = [self.root] + self.root.get_all_children()
         for tile in tiles:
-            yield tile.get_or_fetch_content(self.root_uri)
+            if tile.content is not None:
+                yield tile.content.get_or_fetch_object(self.root_uri)
 
     def delete_on_disk(
         self, tileset_path: Path, delete_sub_tileset: bool = False
@@ -128,8 +129,8 @@ class TileSet(RootProperty[TilesetDictType]):
         all_tiles = self.root.get_all_children()
         all_tiles.append(self.root)
         for tile in all_tiles:
-            if tile.tile_content is not None:
-                tile.write_content(tileset_path.parent)
+            if tile.content is not None and tile.content.has_content_loaded():
+                tile.content.write_content(tileset_path.parent)
 
     def write_as_json(self, tileset_path: Path) -> None:
         """
