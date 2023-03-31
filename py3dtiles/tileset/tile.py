@@ -23,12 +23,14 @@ class Tile(RootProperty[TileDictType]):
         self,
         geometric_error: float = 500,
         bounding_volume: BoundingVolume[Any] | None = None,
+        viewer_request_volume: BoundingVolume[Any] | None = None,
         transform: npt.NDArray[np.float64] = DEFAULT_TRANSFORMATION,
         refine_mode: RefineType = "ADD",
         content: Content | None = None,
     ) -> None:
         super().__init__()
         self.bounding_volume = bounding_volume
+        self.viewer_request_volume = viewer_request_volume
         self.geometric_error = geometric_error
         self._refine: RefineType = "ADD"
         self.set_refine_mode(refine_mode)
@@ -53,6 +55,13 @@ class Tile(RootProperty[TileDictType]):
             geometric_error=tile_dict["geometricError"],
             bounding_volume=bounding_volume,
         )
+
+        if (
+            viewer_request_volume_dict := tile_dict.get("viewerRequestVolume")
+        ) is not None:
+            tile.viewer_request_volume = get_bounding_volume_from_dict(
+                viewer_request_volume_dict
+            )
 
         if "refine" in tile_dict:
             tile.set_refine_mode(tile_dict["refine"])
@@ -162,6 +171,9 @@ class Tile(RootProperty[TileDictType]):
         }
 
         dict_data = self.add_root_properties_to_dict(dict_data)
+
+        if self.viewer_request_volume is not None:
+            dict_data["viewerRequestVolume"] = self.viewer_request_volume.to_dict()
 
         if (
             self.transform is not None and self.transform is not DEFAULT_TRANSFORMATION

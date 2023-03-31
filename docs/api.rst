@@ -100,7 +100,7 @@ Tile class
 The Tile class represents a tile in the `tileset.json`. It will contain the properties defined by the standard:
 
 - |check| `boundingVolume` (only the bounding volume box)
-- |uncheck| `viewerRequestVolume`
+- |check| `viewerRequestVolume`
 - |check| `geometricError`
 - |check| `refine`
 - |check| `transform`
