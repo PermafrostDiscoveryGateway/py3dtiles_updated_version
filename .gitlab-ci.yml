@@ -1,4 +1,5 @@
 stages:
+  - foo
   - 🐍 lint
   - 🤞 test
   - 🚀 deploy
@@ -249,8 +250,8 @@ docker-build:
       - tags
 
 sonarcloud-check:
-  stage: 🤞 test
-  needs: [test]
+  stage: foo
+    # needs: [test]
   image:
     name: sonarsource/sonar-scanner-cli:latest
   variables:

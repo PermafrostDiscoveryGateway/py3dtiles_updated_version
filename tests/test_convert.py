@@ -23,6 +23,9 @@ from py3dtiles.tileset.content import read_binary_tile_content
 DATA_DIRECTORY = Path(__file__).parent / "fixtures"
 
 
+print("coucou")
+
+
 @fixture()
 def tmp_dir() -> Generator[Path, None, None]:
     yield Path("tmp/")
