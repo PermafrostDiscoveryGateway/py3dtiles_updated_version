@@ -98,14 +98,14 @@ API basic example
     >>> from py3dtiles.tileset.tileset import TileSet
     >>>
     >>> tileset = TileSet.from_file(Path("tests/fixtures/tiles/tileset.json"))
-    >>> all_tiles = (tileset.root_tile, *tileset.root_tile.get_all_children())
+    >>> all_tiles = (tileset.root, *tileset.root.get_all_children())
     >>> for tile in all_tiles:
-    ...     if not tile.has_content():
+    ...     if tile.content is None:
     ...         continue
-    ...     tile_content = tile.get_or_fetch_content(tileset.root_uri)
-    ...     print(f"The tile {tile.content_uri} has a content of {type(tile_content)} type")
+    ...     binary_content = tile.content.get_or_fetch_object(tileset.root_uri)
+    ...     print(f"The tile {tile.content.uri} has a content of {type(binary_content)} type")
     ...     print(f"with this bounding volume: {tile.bounding_volume.to_dict()}")
-    The tile r.pnts has a content of <class 'py3dtiles.tileset.content.pnts.Pnts'> type
+    The tile r.pnts has a content of <class 'py3dtiles.tileset.binary_content.pnts.Pnts'> type
     with this bounding volume: {'box': [0.390625, 0.3125, 0.0, 0.390625, 0.0, 0.0, 0.0, 0.3125, 0.0, 0.0, 0.0, 0.0]}
     The tile r1.pnts has a...
 

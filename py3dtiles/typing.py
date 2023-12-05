@@ -54,8 +54,9 @@ BoundingVolumeDictType = Union[
 
 
 class ContentType(RootPropertyDictType):
-    boundingVolume: NotRequired[BoundingVolumeDictType]
     uri: str
+    boundingVolume: NotRequired[BoundingVolumeDictType]
+    group: NotRequired[int]
 
 
 class PropertyDictType(RootPropertyDictType):

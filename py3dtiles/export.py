@@ -12,8 +12,8 @@ import numpy as np
 
 from py3dtiles.constants import EXIT_CODES
 from py3dtiles.tilers.b3dm.wkb_utils import TriangleSoup
-from py3dtiles.tileset.content import B3dm, GlTF
-from py3dtiles.tileset.content.batch_table import BatchTable
+from py3dtiles.tileset.binary_content import B3dm, GlTF
+from py3dtiles.tileset.binary_content.batch_table import BatchTable
 
 
 class BoundingBox:

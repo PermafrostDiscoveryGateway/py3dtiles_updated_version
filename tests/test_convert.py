@@ -18,7 +18,7 @@ from py3dtiles.convert import convert
 from py3dtiles.exceptions import SrsInMissingException, SrsInMixinException
 from py3dtiles.reader.ply_reader import create_plydata_with_renamed_property
 from py3dtiles.tileset import number_of_points_in_tileset, TileSet
-from py3dtiles.tileset.content import read_binary_tile_content
+from py3dtiles.tileset.binary_content import read_binary_tile_content
 
 DATA_DIRECTORY = Path(__file__).parent / "fixtures"
 

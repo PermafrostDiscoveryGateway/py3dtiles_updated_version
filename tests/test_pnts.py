@@ -4,8 +4,11 @@ import unittest
 import numpy as np
 from numpy.testing import assert_array_equal
 
-from py3dtiles.tileset.content import Pnts, PntsHeader, read_binary_tile_content
-from py3dtiles.tileset.content.feature_table import FeatureTableHeader, SemanticPoint
+from py3dtiles.tileset.binary_content import Pnts, PntsHeader, read_binary_tile_content
+from py3dtiles.tileset.binary_content.feature_table import (
+    FeatureTableHeader,
+    SemanticPoint,
+)
 
 
 class TestTileContentReader(unittest.TestCase):

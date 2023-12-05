@@ -48,7 +48,7 @@ an entire tileset. Here is the current state of the properties supported by Py3d
 - |uncheck| `groups` (version 1.1)
 - |uncheck| `metadata` (version 1.1)
 - |check| `geometricError`
-- |check| `root` (the name in Py3dtiles is `root_tile`)
+- |check| `root`
 - |check| `extensionsUsed`
 - |check| `extensionsRequired`
 - |check| `extensions`
@@ -62,8 +62,8 @@ an entire tileset. Here is the current state of the properties supported by Py3d
     >>>
     >>> tileset = TileSet()
     >>>
-    >>> # when creating a tileset from scratch, the first tile (named root_tile) is initialized
-    >>> tileset.root_tile
+    >>> # when creating a tileset from scratch, the first tile (named root) is initialized
+    >>> tileset.root
     <py3dtiles.tileset.tile.Tile object at 0x...>
 
 **Read and write a tileset:**
@@ -99,36 +99,45 @@ Tile class
 
 The Tile class represents a tile in the `tileset.json`. It will contain the properties defined by the standard:
 
-- |check| boundingVolume (only the bounding volume box)
-- |uncheck| viewerRequestVolume
-- |check| geometricError
-- |check| refine
-- |check| transform
-- |check| content
-    - |check| uri
-    - |check| boundingVolume (partially)
-- |uncheck| contents (version 1.1)
-- |uncheck| metadata (version 1.1)
-- |uncheck| implicitTiling (version 1.1)
-- |check| children
+- |check| `boundingVolume` (only the bounding volume box)
+- |check| `viewerRequestVolume`
+- |check| `geometricError`
+- |check| `refine`
+- |check| `transform`
+- |check| `content`
+- |uncheck| `contents` (version 1.1)
+- |uncheck| `metadata` (version 1.1)
+- |uncheck| `implicitTiling` (version 1.1)
+- |check| `children`
 - |check| `extensions`
 - |check| `extras`
 
-.. warning::
-    In py3dtiles the content data and the content uri are in 2 separate variables.
+
+**Content**
+
+- |check| `boundingVolume` (only the bounding volume box)
+- |check| `uri`
+- |uncheck| `metadata` (version 1.1)
+- |uncheck| `group` (version 1.1)
+- |check| `extension`
+- |check| `extras`
+
+In the class Content, there is another attribute called `content_ref` to store the tile content.
 
 .. code-block:: python
 
     >>> from pathlib import Path
     >>>
-    >>> from py3dtiles.tileset import Tile
-    >>> from py3dtiles.tileset.content import read_binary_tile_content
+    >>> from py3dtiles.tileset import Content, Tile
+    >>> from py3dtiles.tileset.binary_content import read_binary_tile_content
     >>>
     >>> tile = Tile()
-    >>> # the pnts is loaded and linked to the tile
-    >>> tile.tile_content = read_binary_tile_content(Path("tests/fixtures/pointCloudRGB.pnts"))
-    >>> # the uri that will be written in the tileset.json (and the path where the pnts will be writen)
-    >>> tile.content_uri = Path("tiles/1.pnts")
+    >>> # the pnts is loaded and linked to the content
+    >>> content = Content(
+    ...     content_ref=read_binary_tile_content(Path("tests/fixtures/pointCloudRGB.pnts")),
+    ...     # the uri that will be written in the tileset.json (and the path where the pnts will be writen)
+    ...     uri=Path("tiles/1.pnts")
+    ... )
 
 
 Bounding volume
@@ -218,9 +227,9 @@ This basic example aims to show a set of methods to create, manipulate and write
     >>> import laspy
     >>> import numpy as np
     >>>
-    >>> from py3dtiles.tileset import Tile, TileSet
-    >>> from py3dtiles.tileset.content import Pnts
-    >>> from py3dtiles.tileset.content.feature_table import FeatureTableHeader, SemanticPoint
+    >>> from py3dtiles.tileset import Content, Tile, TileSet
+    >>> from py3dtiles.tileset.binary_content import Pnts
+    >>> from py3dtiles.tileset.binary_content.feature_table import FeatureTableHeader, SemanticPoint
     >>>
     >>> with laspy.open("tests/fixtures/with_srs_3950.las") as f:
     ...     las_data = f.read()
@@ -233,8 +242,11 @@ This basic example aims to show a set of methods to create, manipulate and write
     >>> feature_table_header = FeatureTableHeader.from_semantic(
     ...     SemanticPoint.POSITION, None, None, nb_points = 100
     ... )
-    >>> root_tile = Tile(refine_mode="REPLACE", content_uri=Path("root.pnts"))
-    >>> root_tile.tile_content = Pnts.from_features(feature_table_header, positions.flatten())
+    >>> root_tile = Tile(refine_mode="REPLACE")
+    >>> root_tile.content = Content(
+    ...     uri=Path("root.pnts"),
+    ...     content_ref=Pnts.from_features(feature_table_header, positions.flatten())
+    ... )
     >>> root_tile.bounding_volume = BoundingVolumeBox()
     >>> root_tile.bounding_volume.set_from_points(positions)
     >>>
@@ -252,15 +264,18 @@ This basic example aims to show a set of methods to create, manipulate and write
     ...     feature_table_header = FeatureTableHeader.from_semantic(
     ...         SemanticPoint.POSITION, None, None, nb_points = len(point_part)
     ...     )
-    ...     tile = Tile(content_uri=Path(f"{start}.pnts"))
-    ...     tile.tile_content = Pnts.from_features(feature_table_header, positions.flatten())
+    ...     tile = Tile()
+    ...     tile.content = Content(
+    ...         uri=Path(f"{start}.pnts"),
+    ...         content_ref=Pnts.from_features(feature_table_header, positions.flatten())
+    ...     )
     ...     tile.bounding_volume = BoundingVolumeBox()
     ...     tile.bounding_volume.set_from_points(positions)
     ...     root_tile.add_child(tile)
     >>>
     >>> # Create the tileset
     >>> tileset = TileSet()
-    >>> tileset.root_tile = root_tile
+    >>> tileset.root = root_tile
     >>> tileset_path = Path("my3dtiles2/tileset.json")
     >>> tileset_path.parent.mkdir()
     >>> tileset.write_to_directory(tileset_path)
@@ -297,7 +312,7 @@ In the current implementation, the *Pnts* class only contains a *FeatureTable*
 
     >>> from pathlib import Path
     >>>
-    >>> from py3dtiles.tileset.content import Pnts, read_binary_tile_content
+    >>> from py3dtiles.tileset.binary_content import Pnts, read_binary_tile_content
     >>>
     >>> filename = Path('tests/fixtures/pointCloudRGB.pnts')
     >>>
@@ -306,12 +321,12 @@ In the current implementation, the *Pnts* class only contains a *FeatureTable*
     >>>
     >>> # pnts is an instance of the Pnts class
     >>> pnts
-    <py3dtiles.tileset.content.pnts.Pnts object at 0x...>
+    <py3dtiles.tileset.binary_content.pnts.Pnts object at 0x...>
     >>>
     >>> # extract information about the pnts header
     >>> pnts_header = pnts.header
     >>> pnts_header
-    <py3dtiles.tileset.content.pnts.PntsHeader object at 0x...>
+    <py3dtiles.tileset.binary_content.pnts.PntsHeader object at 0x...>
     >>> pnts_header.magic_value
     b'pnts'
     >>> pnts_header.tile_byte_length
@@ -320,7 +335,7 @@ In the current implementation, the *Pnts* class only contains a *FeatureTable*
     >>> # extract the feature table
     >>> feature_table = pnts.body.feature_table
     >>> feature_table
-    <py3dtiles.tileset.content.feature_table.FeatureTable object at 0x...>
+    <py3dtiles.tileset.binary_content.feature_table.FeatureTable object at 0x...>
     >>>
     >>> # display feature table header
     >>> feature_table.header.to_json()
@@ -345,8 +360,8 @@ corresponding data type.
     >>>
     >>> import numpy as np
     >>>
-    >>> from py3dtiles.tileset.content import Pnts
-    >>> from py3dtiles.tileset.content.feature_table import FeatureTableHeader, SemanticPoint
+    >>> from py3dtiles.tileset.binary_content import Pnts
+    >>> from py3dtiles.tileset.binary_content.feature_table import FeatureTableHeader, SemanticPoint
     >>>
     >>> # create a position array of 2 points
     >>> positions = np.array([
@@ -380,7 +395,7 @@ https://docs.ogc.org/cs/22-025r4/22-025r4.html#toc27
 
     >>> from pathlib import Path
     >>>
-    >>> from py3dtiles.tileset.content import B3dm, read_binary_tile_content
+    >>> from py3dtiles.tileset.binary_content import B3dm, read_binary_tile_content
     >>>
     >>> filename = Path('tests/fixtures/dragon_low.b3dm')
     >>>
@@ -389,12 +404,12 @@ https://docs.ogc.org/cs/22-025r4/22-025r4.html#toc27
     >>>
     >>> # b3dm is an instance of the B3dm class
     >>> b3dm
-    <py3dtiles.tileset.content.b3dm.B3dm object at 0x...>
+    <py3dtiles.tileset.binary_content.b3dm.B3dm object at 0x...>
     >>>
     >>> # extract information about the b3dm header
     >>> b3dm_header = b3dm.header
     >>> b3dm_header
-    <py3dtiles.tileset.content.b3dm.B3dmHeader object at 0x...>
+    <py3dtiles.tileset.binary_content.b3dm.B3dmHeader object at 0x...>
     >>> b3dm_header.magic_value
     b'b3dm'
     >>> b3dm_header.tile_byte_length
@@ -403,7 +418,7 @@ https://docs.ogc.org/cs/22-025r4/22-025r4.html#toc27
     >>> # extract the glTF
     >>> gltf = b3dm.body.gltf
     >>> gltf
-    <py3dtiles.tileset.content.gltf.GlTF object at 0x...>
+    <py3dtiles.tileset.binary_content.gltf.GlTF object at 0x...>
     >>>
     >>> # display gltf header's asset field
     >>> gltf.header['asset']
@@ -424,7 +439,7 @@ user responsibility to check the input WKB format before using the `py3dtiles` A
     >>> import numpy as np
     >>>
     >>> from py3dtiles.tilers.b3dm.wkb_utils import TriangleSoup
-    >>> from py3dtiles.tileset.content import B3dm, GlTF
+    >>> from py3dtiles.tileset.binary_content import B3dm, GlTF
     >>>
     >>> # load a wkb file (ISO WKB format only)
     >>> wkb = open('tests/fixtures/building.wkb', 'rb').read()

@@ -36,7 +36,7 @@ from py3dtiles.tilers.matrix_manipulation import (
 from py3dtiles.tilers.node import Node, NodeCatalog, NodeProcess, SharedNodeStore
 from py3dtiles.tilers.pnts import pnts_writer
 from py3dtiles.tilers.pnts.constants import MIN_POINT_SIZE
-from py3dtiles.tileset.content import read_binary_tile_content
+from py3dtiles.tileset.binary_content import read_binary_tile_content
 from py3dtiles.typing import PortionsType
 from py3dtiles.utils import (
     CommandType,

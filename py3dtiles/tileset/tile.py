@@ -2,20 +2,17 @@ from __future__ import annotations
 
 import copy
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from py3dtiles.exceptions import InvalidTilesetError, Py3dtilesException, TilerException
+from py3dtiles.exceptions import InvalidTilesetError, TilerException
 from py3dtiles.typing import RefineType, TileDictType
 from .bounding_volume import BoundingVolume
-from .bounding_volume_box import BoundingVolumeBox
-from .content import read_binary_tile_content, TileContent
+from .content import Content
 from .root_property import RootProperty
-
-if TYPE_CHECKING:
-    from py3dtiles.tileset import TileSet
+from .utils import get_bounding_volume_from_dict
 
 DEFAULT_TRANSFORMATION = np.identity(4, dtype=np.float64)
 DEFAULT_TRANSFORMATION.setflags(write=False)
@@ -26,33 +23,30 @@ class Tile(RootProperty[TileDictType]):
         self,
         geometric_error: float = 500,
         bounding_volume: BoundingVolume[Any] | None = None,
+        viewer_request_volume: BoundingVolume[Any] | None = None,
         transform: npt.NDArray[np.float64] = DEFAULT_TRANSFORMATION,
         refine_mode: RefineType = "ADD",
-        content_uri: Path | None = None,
+        content: Content | None = None,
     ) -> None:
         super().__init__()
         self.bounding_volume = bounding_volume
+        self.viewer_request_volume = viewer_request_volume
         self.geometric_error = geometric_error
         self._refine: RefineType = "ADD"
         self.set_refine_mode(refine_mode)
-        self.tile_content: TileContent | TileSet | None = None
-        self.content_uri: Path | None = content_uri
+        self.content: Content | None = content
         self.children: list[Tile] = []
         # Some possible valid properties left un-delt with viewerRequestVolume
         self.transform = transform
 
     @classmethod
     def from_dict(cls, tile_dict: TileDictType) -> Tile:
-        if "box" in tile_dict["boundingVolume"]:
-            bounding_volume = BoundingVolumeBox.from_dict(tile_dict["boundingVolume"])  # type: ignore [arg-type]
-        elif (
-            "region" in tile_dict["boundingVolume"]
-            or "sphere" in tile_dict["boundingVolume"]
-        ):
-            raise NotImplementedError(
-                "The support of bounding volume region and sphere is not implemented yet"
-            )
-        else:
+
+        bounding_volume = None
+        if (bounding_volume_dict := tile_dict.get("boundingVolume")) is not None:
+            bounding_volume = get_bounding_volume_from_dict(bounding_volume_dict)
+
+        if bounding_volume is None:
             raise InvalidTilesetError(
                 f"The bounding volume {list(tile_dict['boundingVolume'].keys())[0]} is unknown"
             )
@@ -61,6 +55,13 @@ class Tile(RootProperty[TileDictType]):
             geometric_error=tile_dict["geometricError"],
             bounding_volume=bounding_volume,
         )
+
+        if (
+            viewer_request_volume_dict := tile_dict.get("viewerRequestVolume")
+        ) is not None:
+            tile.viewer_request_volume = get_bounding_volume_from_dict(
+                viewer_request_volume_dict
+            )
 
         if "refine" in tile_dict:
             tile.set_refine_mode(tile_dict["refine"])
@@ -73,37 +74,11 @@ class Tile(RootProperty[TileDictType]):
                 tile.children.append(Tile.from_dict(child))
 
         if "content" in tile_dict:
-            tile.content_uri = Path(tile_dict["content"]["uri"])
+            tile.content = Content.from_dict(tile_dict["content"])
 
         tile.set_properties_from_dict(tile_dict)
 
         return tile
-
-    def get_or_fetch_content(self, root_uri: Path | None) -> TileContent | TileSet:
-        """
-        If a `tile_content` content has been set, returns this content.
-        If the tile content is None and a `tile_content` uri has been set, the tile will load the file and return its content.
-
-        :param root_uri: the base uri which `tile.content_uri` is relative to. Usually the directory containing the tileset containing this tile.
-        """
-        self._load_tile_content(root_uri)
-        if self.tile_content is None:
-            raise Py3dtilesException(
-                "self.tile_content cannot be None here, seems to be a py3dtiles issue."
-            )
-        return self.tile_content
-
-    def has_content(self) -> bool:
-        """
-        Returns if there is a tile content (loaded or not).
-        """
-        return bool(self.tile_content is not None or self.content_uri)
-
-    def has_content_loaded(self) -> bool:
-        """
-        Returns if there is a tile content loaded in this tile.
-        """
-        return self.tile_content is not None
 
     def delete_on_disk(self, root_uri: Path, delete_sub_tileset: bool = False) -> None:
         """
@@ -116,20 +91,8 @@ class Tile(RootProperty[TileDictType]):
         for child in self.children:
             child.delete_on_disk(root_uri, delete_sub_tileset)
 
-        # if there is no content_uri, there is no file to remove
-        if self.content_uri is None:
-            return
-
-        if self.content_uri.is_absolute():
-            tile_content_path = self.content_uri
-        else:
-            tile_content_path = root_uri / self.content_uri
-
-        if tile_content_path.suffix == ".json":
-            if delete_sub_tileset:
-                self.get_or_fetch_content(root_uri).delete_on_disk(tile_content_path)  # type: ignore
-        else:
-            tile_content_path.unlink()
+        if self.content is not None:
+            self.content.delete_on_disk(root_uri, delete_sub_tileset)
 
     def set_refine_mode(self, mode: RefineType) -> None:
         if mode != "ADD" and mode != "REPLACE":
@@ -187,43 +150,6 @@ class Tile(RootProperty[TileDictType]):
         # nodes is limited to be bounding volume.
         self.bounding_volume.sync_with_children(self)
 
-    def write_content(self, root_uri: Path | None) -> None:
-        """
-        Write (or overwrite) the tile *content* to the directory specified
-        as parameter and withing the relative filename designated by
-        the tile's content uri.
-
-        :param root_uri: the base uri of this tile, usually the folder where the tileset is
-        """
-
-        if self.tile_content is None:
-            raise TilerException(
-                "The tile has no tile content. "
-                "A tile content should be added in the tile."
-            )
-
-        if self.content_uri is None:
-            raise TilerException("tile.content_uri is None, cannot write tile content")
-
-        if self.content_uri.is_absolute():
-            content_path = self.content_uri
-        else:
-            if root_uri is None:
-                raise ValueError(
-                    "No root_uri given and tile.content_uri is not absolute"
-                )
-            content_path = root_uri / self.content_uri
-
-        # Make sure the output directory exists (note that target_dir may
-        # be a sub-directory of 'directory' because the uri might hold its
-        # own path):
-        content_path.parent.mkdir(parents=True, exist_ok=True)
-
-        if isinstance(self.tile_content, TileContent):
-            self.tile_content.save_as(content_path)
-        else:
-            self.tile_content.write_to_directory(content_path)
-
     def to_dict(self) -> TileDictType:
         if self.bounding_volume is not None:
             bounding_volume = self.bounding_volume
@@ -246,6 +172,9 @@ class Tile(RootProperty[TileDictType]):
 
         dict_data = self.add_root_properties_to_dict(dict_data)
 
+        if self.viewer_request_volume is not None:
+            dict_data["viewerRequestVolume"] = self.viewer_request_volume.to_dict()
+
         if (
             self.transform is not None and self.transform is not DEFAULT_TRANSFORMATION
         ):  # if transform has not the same id
@@ -258,29 +187,6 @@ class Tile(RootProperty[TileDictType]):
             # case just remove that attributes entry:
             dict_data["children"] = [child.to_dict() for child in self.children]
 
-        if self.content_uri:
-            dict_data["content"] = {"uri": str(self.content_uri)}
+        if self.content is not None:
+            dict_data["content"] = self.content.to_dict()
         return dict_data
-
-    def _load_tile_content(self, root_uri: Path | None) -> None:
-        if self.tile_content:
-            return
-
-        if not self.content_uri:
-            raise RuntimeError("Cannot load a tile without a content_uri")
-
-        if self.content_uri.is_absolute():
-            uri = self.content_uri
-        else:
-            if root_uri is None:
-                raise RuntimeError(
-                    "Cannot load a tile without a root_uri if self.content_uri is relative"
-                )
-            uri = root_uri / self.content_uri
-
-        if uri.suffix == ".json":
-            from .tileset import TileSet
-
-            self.tile_content = TileSet.from_file(uri)
-        else:
-            self.tile_content = read_binary_tile_content(uri)
