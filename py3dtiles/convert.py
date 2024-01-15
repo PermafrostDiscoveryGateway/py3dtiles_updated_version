@@ -86,6 +86,13 @@ try:
 except ImportError:
     pass
 
+try:
+    from py3dtiles.reader import gltf_reader
+
+    READER_MAP[".gltf"] = gltf_reader
+except ImportError:
+    pass
+
 
 def worker_target(
     activity_graph: bool,
@@ -583,7 +590,8 @@ class _Convert:
         verbose: int = False,
     ) -> None:
         """
-        :param files: Filenames to process. The file must use the .las, .laz, .xyz or .ply format.
+        :param files: Filenames to process. The file must use the .las, .laz, .xyz, .ply or .gltf
+        format.
         :param outfolder: The folder where the resulting tileset will be written.
         :param overwrite: Overwrite the ouput folder if it already exists.
         :param jobs: The number of parallel jobs to start. Default to the number of cpu.
@@ -685,7 +693,8 @@ class _Convert:
                 raise FormatSupportMissingException(
                     f"The file with {extension} extension can't be read, "
                     f"the available extensions are: {', '.join(READER_MAP.keys())}. "
-                    f"NOTE: for ply, las and laz support, some additional dependencies are needed. Please check the documentation."
+                    "NOTE: for ply, gltf, las and laz support, "
+                    "some additional dependencies are needed. Please check the documentation."
                 )
 
             file_info = reader.get_metadata(file)
@@ -806,7 +815,7 @@ class _Convert:
     def convert(self) -> None:
         """convert
 
-        Convert pointclouds (xyz, las or laz) to 3dtiles tileset containing pnts node
+        Convert pointclouds (xyz, las or laz, ply, gltf) to 3dtiles tileset containing pnts node
         """
         startup: float = time.time()
 
@@ -1297,7 +1306,7 @@ def init_parser(
     parser.add_argument(
         "files",
         nargs="+",
-        help="Filenames to process. The file must use the .las, .laz (lastools must be installed), .xyz or .ply format.",
+        help="Filenames to process. The file must use the .las, .laz (lastools must be installed), .xyz, .ply (plyfile must be installed) or gltf (pygltflib must be installed) format.",
     )
     parser.add_argument(
         "--out",
