@@ -494,6 +494,16 @@ def test_convert_ply_with_good_classification(tmp_dir: Path) -> None:
     modified_ply_filename.unlink()
 
 
+def test_convert_gltf(tmp_dir: Path) -> None:
+    convert(
+        [DATA_DIRECTORY / "flower" / "scene.gltf"],
+        outfolder=tmp_dir,
+        jobs=1,
+    )
+    assert Path(tmp_dir, "tileset.json").exists()
+    assert Path(tmp_dir, "r.pnts").exists()
+
+
 def test_convert_mix_las_xyz(tmp_dir: Path) -> None:
     convert(
         [DATA_DIRECTORY / "simple.xyz", DATA_DIRECTORY / "with_srs_3857.las"],

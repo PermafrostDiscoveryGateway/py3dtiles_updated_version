@@ -11,7 +11,7 @@ import numpy as np
 import plyfile
 from pytest import fixture, raises
 
-from py3dtiles.reader import ply_reader
+from py3dtiles.reader import gltf_reader, ply_reader
 
 DATA_DIRECTORY = Path(__file__).parent / "fixtures"
 
@@ -41,6 +41,11 @@ def buggy_ply_data(request) -> Generator[Dict[str, Any], None, None]:  # type: i
         "data": ply_data,
         "msg": "vertex" if request.param == "wrongname" else "x, y, z",
     }
+
+
+@fixture
+def gltf_filepath() -> Generator[Path, None, None]:
+    yield DATA_DIRECTORY / "flower" / "scene.gltf"
 
 
 def test_ply_get_metadata(ply_filepath: Path) -> None:
@@ -90,3 +95,35 @@ def test_create_plydata_with_renamed_property(ply_filepath: Path) -> None:
         modified_ply_data["vertex"].data.dtype.names,
     ):
         assert dtype1 == dtype2 or (dtype1 == "label" and dtype2 == "classification")
+
+
+def test_gltf_get_metadata(gltf_filepath: Path) -> None:
+    gltf_metadata = gltf_reader.get_metadata(path=gltf_filepath)
+    expected_point_count = 492918
+    expected_aabb = (
+        np.array([-2.4438467025756836, -3.639561653137207, 1.0094953775405884]),
+        np.array([5.436873912811279, 5.1291093826293945, 8.028142929077148]),
+    )
+    assert list(gltf_metadata.keys()) == [
+        "portions",
+        "aabb",
+        "crs_in",
+        "point_count",
+        "avg_min",
+    ]
+    print(gltf_metadata["portions"])
+    assert gltf_metadata["portions"] == [
+        (str(gltf_filepath), (65535, 0, 0)),
+        (str(gltf_filepath), (65535, 1, 0)),
+        (str(gltf_filepath), (65535, 2, 0)),
+        (str(gltf_filepath), (65535, 3, 0)),
+        (str(gltf_filepath), (65535, 4, 0)),
+        (str(gltf_filepath), (65535, 5, 0)),
+        (str(gltf_filepath), (65535, 6, 0)),
+        (str(gltf_filepath), (34173, 7, 0)),
+    ]
+    assert np.all(gltf_metadata["aabb"][0] == expected_aabb[0])
+    assert np.all(gltf_metadata["aabb"][1] == expected_aabb[1])
+    assert gltf_metadata["crs_in"] is None
+    assert gltf_metadata["point_count"] == expected_point_count
+    assert np.all(gltf_metadata["avg_min"] == expected_aabb[0])
