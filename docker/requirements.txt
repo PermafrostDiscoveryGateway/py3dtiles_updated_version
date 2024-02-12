@@ -1,6 +1,7 @@
 certifi==2022.12.7
 Cython==0.29.34
 earcut==1.1.5
+ifcopenshell==0.7.0.231218
 laspy==2.4.1
 laszip==0.2.2
 llvmlite==0.42.0

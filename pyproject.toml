@@ -53,6 +53,7 @@ version = {attr = "py3dtiles.__version__"}
 postgres = ["psycopg2-binary"]
 las = ["laspy>=2.0,<3.0"]
 ply = ["plyfile"]
+ifc = ["ifcopenshell"]
 
 dev = [
     "line_profiler",
