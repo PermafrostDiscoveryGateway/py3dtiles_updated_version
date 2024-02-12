@@ -28,7 +28,7 @@ dependencies = [
     "cython",
     "earcut==1.1.5",
     "lz4",
-    "numba",
+    "numba>=0.58",
     "numpy>=1.24.0,<2.0.0",
     "psutil",
     "pyproj",
