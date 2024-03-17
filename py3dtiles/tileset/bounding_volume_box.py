@@ -14,6 +14,7 @@ from .bounding_volume import BoundingVolume
 if TYPE_CHECKING:
     from typing_extensions import Self
 
+    from .bounding_volume_sphere import BoundingVolumeSphere
     from .tile import Tile
 
 # In order to prevent the appearance of ghost newline characters ("\n")
@@ -168,18 +169,36 @@ class BoundingVolumeBox(BoundingVolume[BoundingVolumeBoxDictType]):
         not the smallest one (due to its alignment with the coordinate axis).
         :param other: another box bounding volume to be added with this one
         """
-        if not isinstance(other, BoundingVolumeBox):
+
+        if other.is_box():
+            other_box: BoundingVolumeBox = other  # type: ignore[assignment]
+
+            if other_box._box is None:
+                return
+
+            if self._box is None:
+                # Then it is safe to overwrite
+                self._box = copy.deepcopy(other_box._box)
+                return
+
+            corners = self.get_corners() + other_box.get_corners()
+            self.set_from_points(corners)
+
+        elif other.is_sphere():
+            other_sphere: BoundingVolumeSphere = other  # type: ignore[assignment]
+
+            if other_sphere._sphere is None:
+                return
+
+            if self._box is None:
+                # Then it is safe to overwrite
+                self.set_from_points(other_sphere.get_corners())
+                return
+
+        else:  # region
             raise NotImplementedError(
-                "The add method works only with BoundingVolumeBox"
+                "The add method doesn't work with BoundingVolumeRegion"
             )
-
-        if self._box is None:
-            # Then it is safe to overwrite
-            self._box = copy.deepcopy(other._box)
-            return
-
-        corners = self.get_corners() + other.get_corners()
-        self.set_from_points(corners)
 
     def sync_with_children(self, owner: Tile) -> None:
         # We reset to some dummy state of this Bounding Volume Box so we
@@ -191,10 +210,10 @@ class BoundingVolumeBox(BoundingVolume[BoundingVolumeBoxDictType]):
 
             bounding_volume = copy.deepcopy(child.bounding_volume)
             bounding_volume.transform(child.transform)
-            if not bounding_volume.is_box():
+            if not bounding_volume.is_box() and bounding_volume.is_sphere():
                 raise TilerException(
                     "All children must also have a box as bounding volume "
-                    "if the parent has a bounding box"
+                    "if the parent has a bounding box/sphere"
                 )
             self.add(bounding_volume)
 

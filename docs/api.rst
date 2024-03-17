@@ -137,7 +137,7 @@ There are 3 types of bounding volume:
 
 - |check| Bounding volume box
 - |uncheck| Bounding volume region
-- |uncheck| Bounding volume sphere
+- |check| Bounding volume sphere
 
 **Creation of a bounding volume box**
 
