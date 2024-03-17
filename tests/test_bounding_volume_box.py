@@ -8,9 +8,10 @@ from py3dtiles.tileset import BoundingVolumeBox
 
 # fmt: off
 DUMMY_MATRIX = [
-    1, 2, 3, 4,
-    5, 6, 7, 8,
-    9, 10, 11, 12,
+    1, 2, 3,
+    4, 5, 6,
+    7, 8, 9,
+    10, 11, 12,
 ]
 # fmt: on
 
@@ -93,9 +94,10 @@ class TestBoundingVolumeBox(unittest.TestCase):
         # Should move only the center
         # fmt: off
         expected_result = [
-            0, 0, 0, 4,
-            5, 6, 7, 8,
-            9, 10, 11, 12,
+            0, 0, 0,
+            4, 5, 6,
+            7, 8, 9,
+            10, 11, 12,
         ]
         # fmt: on
         box = bounding_volume_box._box
@@ -105,30 +107,32 @@ class TestBoundingVolumeBox(unittest.TestCase):
         bounding_volume_box = TestBoundingVolumeBox.build_box_sample()
 
         # Assert box hasn't change after transformation with identity matrix
-        transformer = np.identity(4).reshape(-1)
+        transformer = np.identity(4)
         bounding_volume_box.transform(transformer)
         assert_array_equal(bounding_volume_box._box, DUMMY_MATRIX)  # type: ignore [arg-type]
 
         # Assert box is translated by [10, 10, 10] on X,Y, Z axis
-        transformer[12:15] = 10
+        transformer[3, :3] = 10
         bounding_volume_box.transform(transformer)
         # fmt: off
         expected_result = [
-            11, 12, 13, 4,
-            5, 6, 7, 8,
-            9, 10, 11, 12,
+            11, 12, 13,
+            4, 5, 6,
+            7, 8, 9,
+            10, 11, 12,
         ]
         # fmt: on
         assert_array_equal(bounding_volume_box._box, expected_result)  # type: ignore [arg-type]
 
         # Assert box is reversed
-        transformer = -np.identity(4).reshape(-1)
+        transformer = -np.identity(4)
         bounding_volume_box.transform(transformer)
         # fmt: off
         expected_result = [
-            -11, -12, -13, -4,
-            -5, -6, -7, -8,
-            -9, -10, -11, -12,
+            -11, -12, -13,
+            -4, -5, -6,
+            -7, -8, -9,
+            -10, -11, -12,
         ]
         # fmt: on
         assert_array_equal(bounding_volume_box._box, expected_result)  # type: ignore [arg-type]

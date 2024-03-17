@@ -76,33 +76,28 @@ class BoundingVolumeBox(BoundingVolume[BoundingVolumeBoxDictType]):
 
     def transform(self, transform: npt.NDArray[np.float64]) -> None:
         """
-        Apply the provided transformation matrix (4x4) to the box
+        Apply the provided affine transformation matrix (4x4) to the box with :
+        A = [
+            [xx, xy, xz, xt],
+            [yx, yy, yz, yt],
+            [zx, zy, zz, zt],
+            [0,  0,  0,  1 ],
+        ]
+        The xx, xy, ... is the rotation part and xt, yt and zt, the translation part
+        See https://en.wikipedia.org/wiki/Transformation_matrix#Affine_transformations
+
         :param transform: transformation matrix (4x4) to be applied
         """
         if self._box is None:
             raise AttributeError("Bounding Volume Box is not defined.")
 
-        transform = transform.flatten()
+        # Ensure the transformation matrix is not flatten
+        transform = transform.reshape((4, 4))
 
-        # FIXME: the following code only uses the first three coordinates
-        # of the transformation matrix (and basically ignores the fourth
-        # column of transform). This looks like some kind of mistake...
-        rotation = np.array([transform[0:3], transform[4:7], transform[8:11]])
+        rotation = transform[:3, :3]
+        self._box = (self._box.reshape(4, 3) @ rotation).flatten()
 
-        center = self._box[0:3]
-        x_half_axis = self._box[3:6]
-        y_half_axis = self._box[6:9]
-        z_half_axis = self._box[9:12]
-
-        # Apply the rotation part to each element
-        new_center = rotation.dot(center)
-        new_x_half_axis = rotation.dot(x_half_axis)
-        new_y_half_axis = rotation.dot(y_half_axis)
-        new_z_half_axis = rotation.dot(z_half_axis)
-        self._box = np.concatenate(
-            (new_center, new_x_half_axis, new_y_half_axis, new_z_half_axis)
-        )
-        offset = transform[12:15]
+        offset = transform[3, :3]
         self.translate(offset)
 
     def is_box(self) -> bool:
