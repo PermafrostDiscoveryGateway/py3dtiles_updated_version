@@ -169,6 +169,54 @@ class TestBoundingVolumeSphere(unittest.TestCase):
         assert_array_equal(bounding_volume_sphere_1._sphere, sphere_list_1)  # type: ignore [arg-type]
         assert_array_equal(bounding_volume_sphere_2._sphere, expected_sphere)  # type: ignore [arg-type]
 
+    def test_add_2_defined_sphere_reverse(self) -> None:
+        sphere_list_1 = (2, 0, 0, 1)
+        bounding_volume_sphere_1 = BoundingVolumeSphere.from_list(sphere_list_1)
+        sphere_list_2 = (0, 0, 0, 2)
+        bounding_volume_sphere_2 = BoundingVolumeSphere.from_list(sphere_list_2)
+
+        bounding_volume_sphere_1.add(bounding_volume_sphere_2)
+        expected_sphere = (0.5, 0, 0, 2.5)
+
+        assert_array_equal(bounding_volume_sphere_2._sphere, sphere_list_2)  # type: ignore [arg-type]
+        assert_array_equal(bounding_volume_sphere_1._sphere, expected_sphere)  # type: ignore [arg-type]
+
+    def test_add_2_defined_sphere_disjoint(self) -> None:
+        sphere_list_1 = (-100, 0, 0, 1)
+        bounding_volume_sphere_1 = BoundingVolumeSphere.from_list(sphere_list_1)
+        sphere_list_2 = (100, 0, 0, 1)
+        bounding_volume_sphere_2 = BoundingVolumeSphere.from_list(sphere_list_2)
+
+        bounding_volume_sphere_1.add(bounding_volume_sphere_2)
+        expected_sphere = (0, 0, 0, 101)
+
+        assert_array_equal(bounding_volume_sphere_2._sphere, sphere_list_2)  # type: ignore [arg-type]
+        assert_array_equal(bounding_volume_sphere_1._sphere, expected_sphere)  # type: ignore [arg-type]
+
+    def test_add_2_defined_sphere_disjoint_2(self) -> None:
+        sphere_list_1 = (0, -100, 0, 1)
+        bounding_volume_sphere_1 = BoundingVolumeSphere.from_list(sphere_list_1)
+        sphere_list_2 = (0, 100, 0, 1)
+        bounding_volume_sphere_2 = BoundingVolumeSphere.from_list(sphere_list_2)
+
+        bounding_volume_sphere_1.add(bounding_volume_sphere_2)
+        expected_sphere = (0, 0, 0, 101)
+
+        assert_array_equal(bounding_volume_sphere_2._sphere, sphere_list_2)  # type: ignore [arg-type]
+        assert_array_equal(bounding_volume_sphere_1._sphere, expected_sphere)  # type: ignore [arg-type]
+
+    def test_add_2_defined_sphere_diag(self) -> None:
+        sphere_list_1 = (0, 0, 0, 1)
+        bounding_volume_sphere_1 = BoundingVolumeSphere.from_list(sphere_list_1)
+        sphere_list_2 = (1, 1, 1, 1)
+        bounding_volume_sphere_2 = BoundingVolumeSphere.from_list(sphere_list_2)
+
+        bounding_volume_sphere_1.add(bounding_volume_sphere_2)
+        expected_sphere = (0.5, 0.5, 0.5, 1.5)
+
+        assert_array_equal(bounding_volume_sphere_2._sphere, sphere_list_2)  # type: ignore [arg-type]
+        assert_array_equal(bounding_volume_sphere_1._sphere, expected_sphere)  # type: ignore [arg-type]
+
     def test_add_undefined_box_to_undefined_sphere(self) -> None:
         bounding_volume_box = BoundingVolumeBox()
         bounding_volume_sphere = BoundingVolumeSphere()
