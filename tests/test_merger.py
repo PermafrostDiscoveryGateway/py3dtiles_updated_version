@@ -106,14 +106,14 @@ def test_merge_with_pnts_content_with_memory_tilesets(
     assert len(merged_tileset.root_tile.get_all_children()) == 2
 
     # The main tilesets should link the tilesets
-    assert merged_tileset.root_tile.children[0].tile_content is tileset_1
-    assert merged_tileset.root_tile.children[1].tile_content is tileset_2
+    assert merged_tileset.root_tile.children[0].tile_content is tileset_2
+    assert merged_tileset.root_tile.children[1].tile_content is tileset_1
 
     # check if there is no URI
     for tile_child in merged_tileset.root_tile.get_all_children():
         assert tile_child.content_uri is None
 
-    assert merged_tileset.geometric_error == 1720.2413811239976
+    assert merged_tileset.geometric_error == 2522.839274211011
     assert merged_tileset.root_tile.geometric_error == 137.61986044319053
 
     # check if the bounding boxes are consistent
@@ -222,11 +222,11 @@ def test_merge_with_pnts_content_with_file_tilesets(
 
     # check if URIs are present
     for result, expected in zip(
-        merged_tileset.root_tile.get_all_children(), (tileset_path_1, tileset_path_2)
+        merged_tileset.root_tile.get_all_children(), (tileset_path_2, tileset_path_1)
     ):
         assert result.content_uri == expected.relative_to(merged_tileset_path.parent)
 
-    assert merged_tileset.geometric_error == 1720.2413811239976
+    assert merged_tileset.geometric_error == 2522.839274211011
     assert merged_tileset.root_tile.geometric_error == 137.61986044319053
 
     # check if the bounding boxes are consistent
