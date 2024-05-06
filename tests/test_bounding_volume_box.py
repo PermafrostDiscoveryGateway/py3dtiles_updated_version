@@ -8,9 +8,10 @@ from py3dtiles.tileset import BoundingVolumeBox
 
 # fmt: off
 DUMMY_MATRIX = [
-    1, 2, 3, 4,
-    5, 6, 7, 8,
-    9, 10, 11, 12,
+    1, 2, 3,
+    4, 5, 6,
+    7, 8, 9,
+    10, 11, 12,
 ]
 # fmt: on
 
@@ -60,13 +61,6 @@ class TestBoundingVolumeBox(unittest.TestCase):
             bounding_volume_box.set_from_list(DUMMY_MATRIX[:-1] + [[1]])
         self.assertIs(bounding_volume_box._box, None)
 
-    def test_set_from_points(self) -> None:
-        pass
-
-    def test_set_from_invalid_points(self) -> None:
-        # what if I give only one point ?
-        pass
-
     def test_is_only_box(self) -> None:
         bounding_volume_box = BoundingVolumeBox()
         self.assertTrue(bounding_volume_box.is_box())
@@ -93,9 +87,10 @@ class TestBoundingVolumeBox(unittest.TestCase):
         # Should move only the center
         # fmt: off
         expected_result = [
-            0, 0, 0, 4,
-            5, 6, 7, 8,
-            9, 10, 11, 12,
+            0, 0, 0,
+            4, 5, 6,
+            7, 8, 9,
+            10, 11, 12,
         ]
         # fmt: on
         box = bounding_volume_box._box
@@ -105,30 +100,32 @@ class TestBoundingVolumeBox(unittest.TestCase):
         bounding_volume_box = TestBoundingVolumeBox.build_box_sample()
 
         # Assert box hasn't change after transformation with identity matrix
-        transformer = np.identity(4).reshape(-1)
+        transformer = np.identity(4)
         bounding_volume_box.transform(transformer)
         assert_array_equal(bounding_volume_box._box, DUMMY_MATRIX)  # type: ignore [arg-type]
 
         # Assert box is translated by [10, 10, 10] on X,Y, Z axis
-        transformer[12:15] = 10
+        transformer[3, :3] = 10
         bounding_volume_box.transform(transformer)
         # fmt: off
         expected_result = [
-            11, 12, 13, 4,
-            5, 6, 7, 8,
-            9, 10, 11, 12,
+            11, 12, 13,
+            4, 5, 6,
+            7, 8, 9,
+            10, 11, 12,
         ]
         # fmt: on
         assert_array_equal(bounding_volume_box._box, expected_result)  # type: ignore [arg-type]
 
         # Assert box is reversed
-        transformer = -np.identity(4).reshape(-1)
+        transformer = -np.identity(4)
         bounding_volume_box.transform(transformer)
         # fmt: off
         expected_result = [
-            -11, -12, -13, -4,
-            -5, -6, -7, -8,
-            -9, -10, -11, -12,
+            -11, -12, -13,
+            -4, -5, -6,
+            -7, -8, -9,
+            -10, -11, -12,
         ]
         # fmt: on
         assert_array_equal(bounding_volume_box._box, expected_result)  # type: ignore [arg-type]
@@ -138,19 +135,24 @@ class TestBoundingVolumeBox(unittest.TestCase):
         with self.assertRaises(AttributeError):
             bounding_volume_box.get_corners()
 
-        bounding_volume_box = TestBoundingVolumeBox.build_box_sample()
-        assert_array_equal(
-            bounding_volume_box.get_corners(),
-            [  # almost a kindness test
-                [-20, -22, -24],
-                [-12, -12, -12],
-                [-6, -6, -6],
-                [2, 4, 6],
-                [0, 0, 0],
-                [8, 10, 12],
-                [14, 16, 18],
-                [22, 26, 30],
-            ],
+        bounding_volume_box.set_from_list((10, 10, 10, 1, 0, 0, 0, 1, 0, 0, 0, 1))
+
+        result = {tuple(row) for row in bounding_volume_box.get_corners()}
+
+        self.assertEqual(
+            result,
+            {
+                # top of box
+                (9, 9, 11),
+                (9, 11, 11),
+                (11, 9, 11),
+                (11, 11, 11),
+                # bottom of box
+                (9, 9, 9),
+                (9, 11, 9),
+                (11, 9, 9),
+                (11, 11, 9),
+            },
         )
 
     def test_get_canonical_as_array(self) -> None:
@@ -165,6 +167,53 @@ class TestBoundingVolumeBox(unittest.TestCase):
             TestBoundingVolumeBox.build_box_sample().to_dict(),
             {"box": DUMMY_MATRIX},
         )
+
+    def test_add(self) -> None:
+        # 2 undefined box
+        bounding_volume_box_1 = BoundingVolumeBox()
+        bounding_volume_box_2 = BoundingVolumeBox()
+
+        bounding_volume_box_1.add(bounding_volume_box_2)
+
+        self.assertIs(bounding_volume_box_1._box, None)
+        self.assertIs(bounding_volume_box_2._box, None)
+
+        # add undefined box to defined box
+        bounding_volume_box_1 = TestBoundingVolumeBox.build_box_sample()
+
+        bounding_volume_box_1.add(bounding_volume_box_2)
+
+        assert_array_equal(bounding_volume_box_1._box, DUMMY_MATRIX)  # type: ignore [arg-type]
+        self.assertIs(bounding_volume_box_2._box, None)
+
+        # add defined box to undefined box
+        bounding_volume_box_2.add(bounding_volume_box_1)
+
+        assert_array_equal(bounding_volume_box_1._box, bounding_volume_box_2._box)  # type: ignore [arg-type]
+
+        # add 2 different boxes
+        # fmt: off
+        box_list_1 = (
+            0, 0, 0,  # center
+            1, 0, 0,  # x
+            0, 1, 0,  # y
+            0, 0, 1,  # z
+        )
+        bounding_volume_box_1.set_from_list(box_list_1)
+        box_list_2 = (
+            0, 0, 1,
+            1, 0, 0,
+            0, 1, 0,
+            0, 0, 1,
+        )
+        bounding_volume_box_2.set_from_list(box_list_2)
+        # fmt: on
+
+        bounding_volume_box_2.add(bounding_volume_box_1)
+        expected_box = (0, 0, 0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1.5)
+
+        assert_array_equal(bounding_volume_box_1._box, box_list_1)  # type: ignore [arg-type]
+        assert_array_equal(bounding_volume_box_2._box, expected_box)  # type: ignore [arg-type]
 
 
 if __name__ == "__main__":
