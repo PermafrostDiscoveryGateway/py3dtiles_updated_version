@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Generator, Generic, List, Optional, Tuple, TypeVar
+from typing import Any, Generator, Generic, List, Tuple, TypeVar, Union
 
 from pyproj import CRS
 
@@ -24,12 +24,19 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
     name = b""
     shared_metadata: _SharedMetadataT
 
+    def __init__(
+        self, out_folder: Path, files: Union[List[Union[str, Path]], str, Path]
+    ):
+        self.out_folder = out_folder
+
+        # allow str directly if only one input
+        files = [files] if isinstance(files, (str, Path)) else files
+        self.files = [Path(file) for file in files]
+
     @abstractmethod
     def initialization(
         self,
-        crs_out: Optional[CRS],
         working_dir: Path,
-        number_of_jobs: int,
     ) -> None:
         """
         The __init__ method must only set attributes without any action.
@@ -48,6 +55,7 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
     def get_tasks(
         self, startup: float
     ) -> Generator[Tuple[bytes, List[bytes]], None, None]:
+        # TODO we don't need a generator here
         """
         Yields tasks to be sent to workers.
 

@@ -70,18 +70,30 @@ def can_pnts_be_written(
 class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     name = b"points"
 
+    out_folder: Path
+    crs_in: Optional[CRS]
+    crs_out: Optional[CRS]
+    force_crs_in: bool
+    rgb: bool
+    classification: bool
+    color_scale: Optional[float]
+    cache_size: int
+    verbosity: int
     file_info: Dict[str, Any]
     root_aabb: npt.NDArray[np.float64]
     root_scale: npt.NDArray[np.float32]
     root_spacing: float
     node_store: SharedNodeStore
     state: PointState
+    number_of_jobs: int
+    shared_metadata: PointSharedMetadata
 
     def __init__(
         self,
         out_folder: Path,
         files: Union[List[Union[str, Path]], str, Path],
         crs_in: Optional[CRS],
+        crs_out: Optional[CRS],
         force_crs_in: bool,
         rgb: bool,
         classification: bool,
@@ -89,12 +101,9 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         color_scale: Optional[float],
         cache_size: int,
         verbosity: int,
+        number_of_jobs: int,
     ):
-        self.out_folder = out_folder
-
-        # allow str directly if only one input
-        files = [files] if isinstance(files, (str, Path)) else files
-        self.files = [Path(file) for file in files]
+        super().__init__(out_folder, files)
 
         self.rgb = rgb
         self.classification = classification
@@ -102,11 +111,13 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self.color_scale = color_scale
 
         self.crs_in = crs_in
+        self.crs_out = crs_out
         self.force_crs_in = force_crs_in
 
         self.cache_size = cache_size
 
         self.verbosity = verbosity
+        self.number_of_jobs = number_of_jobs
 
     def get_worker(self) -> PointTilerWorker:
         return PointTilerWorker(self.shared_metadata)
@@ -124,17 +135,15 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
     def initialization(
         self,
-        crs_out: Optional[CRS],
         working_dir: Path,
-        number_of_jobs: int,
     ) -> None:
         self.file_info = self.get_file_info(self.crs_in, self.force_crs_in)
-        transformer = self.get_transformer(crs_out)
+        transformer = self.get_transformer(self.crs_out)
         (
             self.rotation_matrix,
             self.original_aabb,
             self.avg_min,
-        ) = self.get_rotation_matrix(crs_out, transformer)
+        ) = self.get_rotation_matrix(self.crs_out, transformer)
 
         self.root_aabb, self.root_scale, self.root_spacing = self.get_root_aabb(
             self.original_aabb
@@ -142,7 +151,9 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
         self.node_store = SharedNodeStore(working_dir)
 
-        self.state = PointState(self.file_info["portions"], max(1, number_of_jobs // 2))
+        self.state = PointState(
+            self.file_info["portions"], max(1, self.number_of_jobs // 2)
+        )
 
         self.shared_metadata = PointSharedMetadata(
             transformer,

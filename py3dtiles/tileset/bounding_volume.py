@@ -68,9 +68,5 @@ class BoundingVolume(
         ...
 
     @abstractmethod
-    def sync_with_children(self, owner: Tile) -> None:
-        ...
-
-    @abstractmethod
     def to_dict(self) -> _BoundingVolumeJsonDictT:
         ...

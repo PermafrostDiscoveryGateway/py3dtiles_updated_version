@@ -114,8 +114,10 @@ def test_from_dict() -> None:
         tileset_dict = json.load(f)
 
     tileset = TileSet.from_dict(tileset_dict)
+    print("from dict", tileset)
     tileset.root_uri = tmp_dir
 
+    print("to dict", tileset.to_dict())
     assert tileset.to_dict() == tileset_dict
 
     shutil.rmtree(tmp_dir, ignore_errors=True)

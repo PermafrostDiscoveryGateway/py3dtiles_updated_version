@@ -50,6 +50,13 @@ class BoundingVolumeBox(BoundingVolume[BoundingVolumeBoxDictType]):
         self._box: npt.NDArray[np.float64] | None = None
 
     @classmethod
+    def union(cls, bbox1: BoundingVolumeBox, bbox2: BoundingVolumeBox) -> Self:
+        bounding_volume_box = cls()
+        bounding_volume_box.add(bbox1)
+        bounding_volume_box.add(bbox2)
+        return bounding_volume_box
+
+    @classmethod
     def from_dict(cls, bounding_volume_box_dict: BoundingVolumeBoxDictType) -> Self:
         """
         Construct a BoundingVolumeBox from a dict following the structure of a 3dtiles bounding volume
@@ -92,6 +99,12 @@ class BoundingVolumeBox(BoundingVolume[BoundingVolumeBoxDictType]):
             raise AttributeError("Bounding Volume Box is not defined.")
 
         return self._box[0:3]
+
+    # TODO tests
+    def get_half_size(self) -> npt.NDArray[np.float64]:
+        if self._box is None:
+            raise AttributeError("Bounding Volume Box is not defined.")
+        return self._box[3::4]
 
     def translate(self, offset: npt.NDArray[np.float64]) -> None:
         """
@@ -230,23 +243,6 @@ class BoundingVolumeBox(BoundingVolume[BoundingVolumeBoxDictType]):
 
         corners = self.get_corners() + other.get_corners()
         self.set_from_points(corners)
-
-    def sync_with_children(self, owner: Tile) -> None:
-        # We reset to some dummy state of this Bounding Volume Box so we
-        # can add up in place the boxes of the owner's children
-        # If there is no child, no modifications are done.
-        for child in owner.children:
-            if child.bounding_volume is None:
-                raise TilerException("Child should have a bounding volume.")
-
-            bounding_volume = copy.deepcopy(child.bounding_volume)
-            bounding_volume.transform(child.transform)
-            if not bounding_volume.is_box():
-                raise TilerException(
-                    "All children must also have a box as bounding volume "
-                    "if the parent has a bounding box"
-                )
-            self.add(bounding_volume)
 
     def to_dict(self) -> BoundingVolumeBoxDictType:
         if self._box is None:

@@ -26,6 +26,7 @@ from py3dtiles.exceptions import (
 from py3dtiles.tilers.base_tiler import Tiler
 from py3dtiles.tilers.base_tiler.message_type import ManagerMessage, WorkerMessageType
 from py3dtiles.tilers.base_tiler.tiler_worker import TilerWorker
+from py3dtiles.tilers.ifc.ifc_tiler import IfcTiler
 from py3dtiles.tilers.point.point_tiler import PointTiler
 from py3dtiles.utils import mkdir_or_raise, str_to_CRS
 
@@ -256,8 +257,34 @@ def convert(
     :raises SrsInMixinException: if the input files have different CRS
 
     """
+
+    files = [files] if isinstance(files, (str, Path)) else files
+    # TODO type ?
+    tilers: List[Tiler[Any, Any]] = []
+    for file in files:
+        # TODO revisit that. Who is responsible of the mapping files <-> tilers?
+        extension = os.path.split(file)[1]
+        if extension.endswith(".ifc"):
+            tilers.append(IfcTiler(Path(outfolder), file, cache_size, verbose, jobs))
+        else:
+            tilers.append(
+                PointTiler(
+                    Path(outfolder),
+                    file,
+                    crs_in,
+                    crs_out,
+                    force_crs_in,
+                    rgb,
+                    classification,
+                    intensity,
+                    color_scale,
+                    cache_size,
+                    verbose,
+                    jobs,
+                )
+            )
     converter = _Convert(
-        files,
+        tilers,
         outfolder=outfolder,
         overwrite=overwrite,
         jobs=jobs,
@@ -278,7 +305,8 @@ def convert(
 class _Convert:
     def __init__(
         self,
-        files: Union[List[Union[str, Path]], str, Path],
+        # TODO type ?
+        tilers: List[Tiler[Any, Any]],
         outfolder: Union[str, Path] = "./3dtiles",
         overwrite: bool = False,
         jobs: int = CPU_COUNT,
@@ -316,20 +344,7 @@ class _Convert:
         self.out_folder = Path(outfolder)
         mkdir_or_raise(self.out_folder, overwrite=overwrite)
 
-        self.tilers = [
-            PointTiler(
-                self.out_folder,
-                files,
-                crs_in,
-                force_crs_in,
-                rgb,
-                classification,
-                intensity,
-                color_scale,
-                cache_size,
-                verbose,
-            )
-        ]
+        self.tilers = tilers
 
         self.jobs = jobs
 
@@ -345,9 +360,7 @@ class _Convert:
                 raise TilerException("There are tilers with the same attribute name.")
 
             try:
-                tiler.initialization(
-                    crs_out, self.working_dir / str(tiler.name), self.jobs
-                )
+                tiler.initialization(self.working_dir / str(tiler.name))
             except Py3dtilesException as e:
                 shutil.rmtree(self.out_folder)
                 raise e
@@ -392,7 +405,7 @@ class _Convert:
                     if self.zmq_manager.can_queue_more_jobs():
                         for command, data in tiler.get_tasks(startup):
                             self.zmq_manager.send_to_process(
-                                [PointTiler.name, command] + data
+                                [tiler.name, command] + data
                             )
                             if not self.zmq_manager.can_queue_more_jobs():
                                 break
