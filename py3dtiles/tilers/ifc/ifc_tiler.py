@@ -224,7 +224,6 @@ class IfcTilerWorker(TilerWorker[IfcSharedMetadata]):
         tile: IfcTile = pickle.loads(gzip.decompress(content[0]))
         print(f"processing job {tile.id} TODO")
         # TODO relevant transform
-        np.identity(4).flatten("F")
 
         # build b3dm, write it
         # TODO dtype
