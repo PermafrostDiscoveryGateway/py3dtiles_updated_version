@@ -1,11 +1,10 @@
 from typing import Dict, List, Tuple
-
-from py3dtiles.typing import PortionsType
+from py3dtiles.reader.base_reader import PortionDescription
 
 
 class PointState:
     def __init__(
-        self, pointcloud_file_portions: PortionsType, max_reading_jobs: int
+        self, pointcloud_file_portions: List[PortionDescription], max_reading_jobs: int
     ) -> None:
         self.processed_points = 0
         self.max_point_in_progress = 60_000_000

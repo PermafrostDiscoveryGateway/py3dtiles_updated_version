@@ -16,6 +16,7 @@ from py3dtiles.tileset.content import Pnts
 from py3dtiles.tileset.tile import Tile
 from py3dtiles.tileset.tileset import TileSet
 from py3dtiles.utils import split_aabb
+from py3dtiles.geom import Aabb, Vec3
 
 _T = TypeVar("_T", bound=npt.NBitBase)
 
@@ -63,9 +64,10 @@ def merge(
     return global_tileset
 
 
+# TODO put that in Aabb? 
 def quadtree_split(
-    aabb: "npt.NDArray[np.floating[_T]]",
-) -> List["npt.NDArray[np.floating[_T]]"]:
+    aabb: Aabb,
+) -> List[Aabb]:
     return [
         split_aabb(aabb, 0, True),
         split_aabb(aabb, 2, True),
@@ -74,23 +76,17 @@ def quadtree_split(
     ]
 
 
-def is_point_inside(
-    point: "npt.NDArray[np.floating[_T]]", aabb: "npt.NDArray[np.floating[_T]]"
-) -> np.bool_:
-    return np.all(aabb[0] <= point) and np.all(point < aabb[1])
-
-
 def build_tileset_quadtree(
-    aabb: npt.NDArray[np.float64],
+    aabb: Aabb,
     tilesets: List[TileSet],
-    bounding_box_centers: List[npt.NDArray[np.float64]],
+    bounding_box_centers: List[Vec3],
     inv_base_transform: npt.NDArray[np.float64],
     tileset_paths: Optional[Dict[TileSet, Path]] = None,
 ) -> Optional[Tile]:
     insides = [
         (tileset, center)
         for tileset, center in zip(tilesets, bounding_box_centers)
-        if is_point_inside(center, aabb)
+        if aabb.is_point_inside(center)
     ]
 
     if len(insides) == 0:
@@ -99,7 +95,7 @@ def build_tileset_quadtree(
     tileset_insides = [tileset for tileset, _ in insides]
     center_insides = [center for _, center in insides]
 
-    quadtree_diag = np.linalg.norm(aabb[1][:2] - aabb[0][:2])
+    quadtree_diag = np.linalg.norm(aabb.get_size().to_numpy_array()[:2])
 
     if len(tileset_insides) == 1 or quadtree_diag < 1:
         # apply transform to boundingVolume
@@ -242,10 +238,10 @@ def merge_with_pnts_content(
 
         global_bounding_volume.add(bounding_box)
 
-        bounding_box_centers.append(bounding_box.get_center())
+        bounding_box_centers.append(Vec3.from_array(bounding_box.get_center()))
 
     corners = global_bounding_volume.get_corners()
-    aabb = np.array((corners[0], corners[-1]))
+    aabb = Aabb.from_array(corners[0], corners[-1])
 
     base_transform = tilesets[0].root_tile.transform
     inv_base_transform = np.linalg.inv(base_transform)
@@ -259,7 +255,7 @@ def merge_with_pnts_content(
         raise RuntimeError("Result shouldn't be None")
 
     result.transform = base_transform
-    tileset = TileSet(geometric_error=float(np.linalg.norm((aabb[1] - aabb[0])[0:3])))
+    tileset = TileSet(geometric_error=float(np.linalg.norm((aabb.get_size().to_numpy_array())[0:3])))
     tileset.root_tile = result
 
     return tileset

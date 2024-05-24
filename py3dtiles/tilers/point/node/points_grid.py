@@ -8,6 +8,7 @@ from numba import njit  # type: ignore [attr-defined]
 from numba.typed import List
 
 from py3dtiles.exceptions import TilerException
+from py3dtiles.geom import Vec3
 from py3dtiles.utils import SubdivisionType, aabb_size_to_subdivision_type
 
 from .distance import is_point_far_enough, xyz_to_key
@@ -123,8 +124,8 @@ class Grid:
 
     def insert(
         self,
-        aabmin: npt.NDArray[np.float32],
-        inv_aabb_size: npt.NDArray[np.float32],
+        aabmin: npt.NDArray[np.float64],
+        inv_aabb_size: npt.NDArray[np.float64],
         xyz: npt.NDArray[np.float32],
         rgb: npt.NDArray[np.uint8],
         classification: npt.NDArray[np.uint8],
@@ -156,9 +157,9 @@ class Grid:
 
     def balance(
         self,
-        aabb_size: npt.NDArray[np.float32],
-        aabmin: npt.NDArray[np.float32],
-        inv_aabb_size: npt.NDArray[np.float32],
+        aabb_size: Vec3,
+        aabmin: Vec3,
+        inv_aabb_size: Vec3,
     ) -> None:
         t = aabb_size_to_subdivision_type(aabb_size)
         self.cell_count[0] += 1
@@ -186,7 +187,12 @@ class Grid:
             old_cells_xyz, old_cells_rgb, old_cells_classification
         ):
             self.insert(
-                aabmin, inv_aabb_size, cellxyz, cellrgb, cellclassification, True
+                aabmin.to_numpy_array(),
+                inv_aabb_size.to_numpy_array(),
+                cellxyz,
+                cellrgb,
+                cellclassification,
+                True,
             )
 
     def get_points(

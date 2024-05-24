@@ -1,4 +1,5 @@
 from __future__ import annotations
+import dataclasses
 
 from enum import Enum
 from io import StringIO
@@ -9,7 +10,9 @@ import numpy as np
 import numpy.typing as npt
 from pyproj import CRS
 
-from py3dtiles.reader import xyz_reader
+from py3dtiles.reader.base_reader import Reader
+from py3dtiles.reader.xyz_reader import XYZReader
+from py3dtiles.geom import Aabb, Vec3
 
 if TYPE_CHECKING:
     from typing_extensions import ParamSpec
@@ -18,7 +21,6 @@ if TYPE_CHECKING:
 
 _T = TypeVar("_T", bound=npt.NBitBase)
 
-MIN_AABB_SIZE = 0.00001
 
 
 def str_to_CRS(srs: str | CRS | None) -> CRS | None:
@@ -35,27 +37,27 @@ def str_to_CRS(srs: str | CRS | None) -> CRS | None:
         return CRS(srs)
 
 
-READER_MAP = {
-    ".xyz": xyz_reader,
-    ".csv": xyz_reader,
+READER_MAP: dict[str, type[Reader]] = {
+    ".xyz": XYZReader,
+    ".csv": XYZReader,
 }
 
 try:
-    from py3dtiles.reader import las_reader
+    from py3dtiles.reader.las_reader import LasReader
 
-    READER_MAP[".las"] = las_reader
+    READER_MAP[".las"] = LasReader
     # then check for the presence of laz support
     from importlib.util import find_spec
 
     if find_spec("laszip") or find_spec("lazrs"):
-        READER_MAP[".laz"] = las_reader
+        READER_MAP[".laz"] = LasReader
 except ImportError:
     pass
 
 try:
-    from py3dtiles.reader import ply_reader
+    from py3dtiles.reader.ply_reader import PlyReader
 
-    READER_MAP[".ply"] = ply_reader
+    READER_MAP[".ply"] = PlyReader
 except ImportError:
     pass
 
@@ -109,62 +111,50 @@ def node_name_to_path(
     return full_path
 
 
-def compute_spacing(aabb: npt.NDArray[np.floating[_T]]) -> float:
-    return float(np.linalg.norm(aabb[1] - aabb[0]) / 125)
-
-
 def aabb_size_to_subdivision_type(
-    size: npt.NDArray[np.floating[_T]],
+    size: Vec3,
 ) -> SubdivisionType:
-    if size[2] / min(size[0], size[1]) < 0.5:
+    if size.z / min(size.x, size.y) < 0.5:
         return SubdivisionType.QUADTREE
     else:
         return SubdivisionType.OCTREE
 
 
 def split_aabb(
-    aabb: npt.NDArray[np.floating[_T]], index: int, force_quadtree: bool = False
-) -> npt.NDArray[np.floating[_T]]:
-    half = (aabb[1] - aabb[0]) * 0.5
+    aabb: Aabb, index: int, force_quadtree: bool = False
+) -> Aabb:
+    half = aabb.get_size().multiply_scalar(0.5)
     t = aabb_size_to_subdivision_type(half)
 
-    new_aabb = np.array([aabb[0], aabb[0] + half])
+    new_aabb = dataclasses.replace(aabb)
+    new_aabb.max.add(half)
     if index & 4:
-        new_aabb[0][0] += half[0]
-        new_aabb[1][0] += half[0]
+        new_aabb.min.x += half.x
+        new_aabb.max.x += half.x
     if index & 2:
-        new_aabb[0][1] += half[1]
-        new_aabb[1][1] += half[1]
+        new_aabb.min.y += half.y
+        new_aabb.max.y += half.y
 
     if force_quadtree or t == SubdivisionType.QUADTREE:
-        new_aabb[1][2] += half[2]
+        new_aabb.max.z += half.z
     elif index & 1:
-        new_aabb[0][2] += half[2]
-        new_aabb[1][2] += half[2]
+        new_aabb.min.z += half.z
+        new_aabb.max.z += half.z
 
     return new_aabb
 
 
-def make_aabb_cubic(aabb: npt.NDArray[np.floating[_T]]) -> npt.NDArray[np.floating[_T]]:
-    s = max(aabb[1] - aabb[0])
-    aabb[1][0] = aabb[0][0] + s
-    aabb[1][1] = aabb[0][1] + s
-    aabb[1][2] = aabb[0][2] + s
+def make_aabb_cubic(aabb: Aabb) -> Aabb:
+    size = aabb.get_size()
+    s = max(size.x, size.y, size.z)
+    aabb.max = dataclasses.replace(aabb.min)
+    aabb.max.add_scalar(s)
     return aabb
-
-
-def make_aabb_valid(aabb: npt.NDArray[np.float64]) -> None:
-    """
-    Modify inplace the aabb so that no dimension is 0-sized
-    """
-    for i in range(3):
-        if aabb[0][i] == aabb[1][i]:
-            aabb[1][i] = aabb[1][i] + MIN_AABB_SIZE
 
 
 def node_from_name(
     name: bytes,
-    parent_aabb: npt.NDArray[np.floating[_T]],
+    parent_aabb: Aabb,
     parent_spacing: float,
 ) -> Node:
     from py3dtiles.tilers.point.node import Node
@@ -172,4 +162,4 @@ def node_from_name(
     spacing = parent_spacing * 0.5
     aabb = split_aabb(parent_aabb, int(name[-1])) if len(name) > 0 else parent_aabb
     # let's build a new Node
-    return Node(name, aabb.astype(np.float64), spacing)
+    return Node(name, aabb, spacing)

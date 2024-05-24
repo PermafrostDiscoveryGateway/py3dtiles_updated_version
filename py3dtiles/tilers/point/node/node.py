@@ -11,6 +11,8 @@ import numpy as np
 import numpy.typing as npt
 
 from py3dtiles.exceptions import TilerException
+from py3dtiles.geom import Aabb, Vec3
+from py3dtiles.reader.base_reader import PointcloudPortion
 from py3dtiles.tilers.point.pnts import MIN_POINT_SIZE
 from py3dtiles.tilers.point.pnts.pnts_writer import points_to_pnts_file
 from py3dtiles.tileset.bounding_volume_box import BoundingVolumeBox
@@ -34,9 +36,7 @@ if TYPE_CHECKING:
     from .node_catalog import NodeCatalog
 
 
-def node_to_tileset(
-    args: tuple[Node, Path, npt.NDArray[np.float32], Node | None, int]
-) -> Tile | None:
+def node_to_tileset(args: tuple[Node, Path, Vec3, Node | None, int]) -> Tile | None:
     return args[0].to_tileset(args[1], args[2], args[3], args[4], None)
 
 
@@ -79,17 +79,13 @@ class Node:
         "dirty",
     )
 
-    def __init__(
-        self, name: bytes, aabb: npt.NDArray[np.float64 | np.float32], spacing: float
-    ) -> None:
+    def __init__(self, name: bytes, aabb: Aabb, spacing: float) -> None:
         super().__init__()
         self.name = name
-        self.aabb = aabb.astype(
-            np.float32
-        )  # TODO remove astype once the whole typing is done (and once data type issues on numpy arrays are fixed).
-        self.aabb_size = np.maximum(self.aabb[1] - self.aabb[0], MIN_POINT_SIZE)
-        self.inv_aabb_size = 1.0 / self.aabb_size
-        self.aabb_center = (self.aabb[0] + self.aabb[1]) * 0.5
+        self.aabb = aabb
+        self.aabb_size = self.aabb.get_size().max(MIN_POINT_SIZE)
+        self.inv_aabb_size = Vec3(x=1.0, y=1.0, z=1.0).divide(self.aabb_size)
+        self.aabb_center = self.aabb.get_center()
         self.spacing = spacing
         self.pending_xyz: list[npt.NDArray[np.float32]] = []
         self.pending_rgb: list[npt.NDArray[np.uint8]] = []
@@ -151,10 +147,16 @@ class Node:
             remainder_rgb,
             remainder_classification,
             needs_balance,
-        ) = self.grid.insert(self.aabb[0], self.inv_aabb_size, xyz, rgb, classification)
+        ) = self.grid.insert(
+            self.aabb.min.to_numpy_array(),
+            self.inv_aabb_size.to_numpy_array(),
+            xyz,
+            rgb,
+            classification,
+        )
 
         if needs_balance:
-            self.grid.balance(self.aabb_size, self.aabb[0], self.inv_aabb_size)
+            self.grid.balance(self.aabb_size, self.aabb.min, self.inv_aabb_size)
             self.dirty = True
 
         self.dirty = self.dirty or (len(remainder_xyz) != len(xyz))
@@ -181,7 +183,9 @@ class Node:
             (
                 name,
                 pickle.dumps(
-                    {"xyz": xyz, "rgb": rgb, "classification": classification}
+                    PointcloudPortion(
+                        coords=xyz, colors=rgb, classification=classification
+                    )
                 ),
                 len(xyz),
             )
@@ -212,14 +216,12 @@ class Node:
         t = aabb_size_to_subdivision_type(self.aabb_size)
         if t == SubdivisionType.QUADTREE:
             indices = xyz_to_child_index(
-                pending_xyz_arr,
-                np.array(
-                    [self.aabb_center[0], self.aabb_center[1], self.aabb[1][2]],
-                    dtype=np.float32,
-                ),
+                pending_xyz_arr, self.aabb_center.to_numpy_array()
             )
         else:
-            indices = xyz_to_child_index(pending_xyz_arr, self.aabb_center)
+            indices = xyz_to_child_index(
+                pending_xyz_arr, self.aabb_center.to_numpy_array()
+            )
 
         # unique children list
         childs = np.unique(indices)
@@ -295,7 +297,7 @@ class Node:
     def to_tileset(
         self,
         folder: Path,
-        scale: npt.NDArray[np.float32],
+        scale: Vec3,
         parent_node: Node | None = None,
         depth: int = 0,
         pool_executor: ProcessPoolExecutor | None = None,
@@ -303,9 +305,7 @@ class Node:
         # create child tileset parts
         # if their size is below of 100 points, they will be merged in this node.
         children_tileset_parts: list[Tile] = []
-        parameter_to_compute: list[
-            tuple[Node, Path, npt.NDArray[np.float32], Node, int]
-        ] = []
+        parameter_to_compute: list[tuple[Node, Path, Vec3, Node, int]] = []
         for child_name in self.get_child_names():
             child_node = node_from_name(child_name, self.aabb, self.spacing)
             child_pnts_path = node_name_to_path(folder, child_name, ".pnts")
@@ -433,7 +433,7 @@ class Node:
         if bounding_box is None:
             raise TilerException("bounding_box shouldn't be None")
 
-        tile: Tile = Tile(geometric_error=10 * self.spacing / scale[0])
+        tile: Tile = Tile(geometric_error=10 * self.spacing / scale.x)
         tile.bounding_volume = bounding_box
         if content_uri is not None:
             tile.content_uri = content_uri

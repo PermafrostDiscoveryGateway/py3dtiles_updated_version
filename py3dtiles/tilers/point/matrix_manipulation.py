@@ -3,6 +3,8 @@ from typing import TypeVar
 import numpy as np
 import numpy.typing as npt
 
+from py3dtiles.geom import Vec3
+
 _T = TypeVar("_T", bound=npt.NBitBase)
 
 
@@ -40,8 +42,10 @@ def make_scale_matrix(factor: float) -> npt.NDArray[np.float32]:
 
 
 def make_translation_matrix(
-    direction: "npt.NDArray[np.floating[_T]]",
-) -> "npt.NDArray[np.floating[_T]]":
-    translation_matrix = np.identity(4, dtype=direction.dtype)
-    translation_matrix[:3, 3] = direction[:3]
+    direction: Vec3
+) -> npt.NDArray[np.float64]:
+    translation_matrix = np.identity(4, dtype=np.float64)
+    translation_matrix[:3, 0] = direction.x
+    translation_matrix[:3, 1] = direction.y
+    translation_matrix[:3, 2] = direction.z
     return translation_matrix

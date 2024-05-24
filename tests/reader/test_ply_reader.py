@@ -11,9 +11,10 @@ import numpy as np
 import plyfile
 from pytest import fixture, raises
 
-from py3dtiles.reader import ply_reader
+from py3dtiles.reader.ply_reader import PlyReader, create_plydata_with_renamed_property
+from py3dtiles.geom import Vec3, Aabb
 
-DATA_DIRECTORY = Path(__file__).parent / "fixtures"
+DATA_DIRECTORY = Path(__file__).parent.parent / "fixtures"
 
 
 @fixture
@@ -44,25 +45,19 @@ def buggy_ply_data(request) -> Generator[Dict[str, Any], None, None]:  # type: i
 
 
 def test_ply_get_metadata(ply_filepath: Path) -> None:
-    ply_metadata = ply_reader.get_metadata(path=ply_filepath)
+    ply_metadata = PlyReader.get_metadata(path=ply_filepath)
     expected_point_count = 22300
-    expected_aabb = (
-        np.array([5.966480625e05, 2.43620015625e05, 7.350153350830078e01]),
-        np.array([5.967389375e05, 2.43731984375e05, 9.718580627441406e01]),
-    )
-    assert list(ply_metadata.keys()) == [
-        "portions",
-        "aabb",
-        "crs_in",
-        "point_count",
-        "avg_min",
-    ]
-    assert ply_metadata["portions"] == [(str(ply_filepath), (0, expected_point_count))]
-    assert np.all(ply_metadata["aabb"][0] == expected_aabb[0])
-    assert np.all(ply_metadata["aabb"][1] == expected_aabb[1])
-    assert ply_metadata["crs_in"] is None
-    assert ply_metadata["point_count"] == expected_point_count
-    assert np.all(ply_metadata["avg_min"] == expected_aabb[0])
+    expected_aabb = Aabb(min=Vec3.from_array(np.array([5.966480625e05, 2.43620015625e05, 7.350153350830078e01])),
+                         max=Vec3.from_array(np.array([5.967389375e05, 2.43731984375e05, 9.718580627441406e01])))
+    assert len(ply_metadata.portions) == 1
+    mt = ply_metadata.portions[0]
+    assert mt.filename == ply_filepath
+    assert mt.portion.start == 0
+    assert mt.portion.stop == expected_point_count
+    assert ply_metadata.aabb.min == expected_aabb.min
+    assert ply_metadata.aabb.max == expected_aabb.max
+    assert ply_metadata.crs_in is None
+    assert ply_metadata.point_count == expected_point_count
 
 
 def test_ply_get_metadata_buggy(
@@ -70,13 +65,13 @@ def test_ply_get_metadata_buggy(
 ) -> None:
     buggy_ply_data["data"].write(buggy_ply_filepath)
     with raises(KeyError, match=buggy_ply_data["msg"]):
-        _ = ply_reader.get_metadata(path=buggy_ply_filepath)
+        _ = PlyReader.get_metadata(path=buggy_ply_filepath)
     buggy_ply_filepath.unlink()
 
 
 def test_create_plydata_with_renamed_property(ply_filepath: Path) -> None:
     ply_data = plyfile.PlyData.read(ply_filepath)
-    modified_ply_data = ply_reader.create_plydata_with_renamed_property(
+    modified_ply_data = create_plydata_with_renamed_property(
         ply_data, "label", "classification"
     )
     for prop1, prop2 in zip(

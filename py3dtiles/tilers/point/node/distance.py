@@ -27,7 +27,7 @@ def xyz_to_child_index(xyz, aabb_center):
 
 
 @njit(
-    "int32[:](float32[:,:], int32[:], float32[:], float32[:], int32)",
+    "int32[:](float32[:,:], int32[:], float64[:], float64[:], int64)",
     cache=True,
     nogil=True,
 )

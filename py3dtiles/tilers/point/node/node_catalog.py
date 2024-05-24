@@ -9,6 +9,7 @@ import numpy.typing as npt
 
 from py3dtiles.tilers.point.node.node import Node
 from py3dtiles.utils import split_aabb
+from py3dtiles.geom import Aabb
 
 
 class NodeCatalog:
@@ -22,7 +23,7 @@ class NodeCatalog:
         self,
         nodes: bytes,
         name: bytes,
-        root_aabb: npt.NDArray[np.float64],
+        root_aabb: Aabb,
         root_spacing: float,
     ) -> None:
         self.nodes: dict[bytes, Node] = {}
