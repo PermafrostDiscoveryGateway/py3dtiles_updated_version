@@ -2,19 +2,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import numpy as np
-import numpy.typing as npt
 from pyproj import Transformer
 
 from py3dtiles.tilers.base_tiler import SharedMetadata
+from py3dtiles.geom import Aabb, Vec3
 
 
 @dataclass
 class PointSharedMetadata(SharedMetadata):
     transformer: Optional[Transformer]
-    root_aabb: npt.NDArray[np.float64]
+    root_aabb: Aabb
     root_spacing: float
-    scale: npt.NDArray[np.float32]
+    scale: Vec3
     out_folder: Path
     write_rgb: bool
     color_scale: Optional[float]

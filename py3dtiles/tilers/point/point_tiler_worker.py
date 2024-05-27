@@ -32,7 +32,7 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
     def execute_read_file(self, skt: zmq.Socket[bytes], content: List[bytes]) -> None:
         parameters = pickle.loads(content[0])
 
-        extension = PurePath(parameters["filename"]).suffix
+        extension = PurePath(parameters["portion_desc"].filename).suffix
         if extension in READER_MAP:
             reader = READER_MAP[extension]
         else:
@@ -41,22 +41,20 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                 f"the available extensions are: {READER_MAP.keys()}"
             )
 
-        reader_gen = reader.run(
-            parameters["filename"],
+        print(parameters)
+        reader_it = reader.read(
+            parameters["portion_desc"],
             parameters["offset_scale"],
-            parameters["portion"],
             self.shared_metadata.transformer,
             self.shared_metadata.color_scale,
         )
-        for coords, colors, classification in reader_gen:
+        for portion in reader_it:
             skt.send_multipart(
                 [
                     PointWorkerMessageType.NEW_TASK.value,
                     b"",
-                    pickle.dumps(
-                        {"xyz": coords, "rgb": colors, "classification": classification}
-                    ),
-                    struct.pack(">I", len(coords)),
+                    pickle.dumps(portion),
+                    struct.pack(">I", portion.coords.shape[0]),
                 ],
                 copy=False,
             )
@@ -109,7 +107,7 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
 
             node_process = NodeProcess(
                 node_catalog,
-                self.shared_metadata.scale[0],
+                self.shared_metadata.scale.x,
                 name,
                 tasks,
                 begin,

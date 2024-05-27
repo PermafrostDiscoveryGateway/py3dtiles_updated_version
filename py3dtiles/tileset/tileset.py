@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Generator, Literal
+from typing import TYPE_CHECKING, Any, Generator, Literal
+
+import numpy as np
 
 from py3dtiles.typing import AssetDictType, GeometricErrorType, TilesetDictType
 

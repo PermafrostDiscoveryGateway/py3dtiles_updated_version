@@ -56,7 +56,7 @@ class NodeProcess:
             return
 
         if node.needs_balance():
-            node.grid.balance(node.aabb_size, node.aabb[0], node.inv_aabb_size)
+            node.grid.balance(node.aabb_size, node.aabb.min, node.inv_aabb_size)
             node.dirty = True
 
         if node.children is not None:
@@ -105,7 +105,7 @@ class NodeProcess:
 
             data = pickle.loads(task)
 
-            point_count = len(data["xyz"])
+            point_count = len(data.coords)
 
             if log_enabled:
                 print(
@@ -122,9 +122,9 @@ class NodeProcess:
             # insert points in node (no children handling here)
             node.insert(
                 self.scale,
-                data["xyz"],
-                data["rgb"],
-                data["classification"],
+                data.coords,
+                data.colors,
+                data.classification,
                 halt_at_depth == 0,
             )
 

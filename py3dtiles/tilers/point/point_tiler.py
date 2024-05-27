@@ -1,5 +1,5 @@
 import concurrent.futures
-import json
+import dataclasses
 import pickle
 import struct
 import time
@@ -15,15 +15,12 @@ from py3dtiles.exceptions import (
     SrsInMixinException,
     TilerException,
 )
+from py3dtiles.geom import Aabb, OffsetScale, Vec3
+from py3dtiles.reader.base_reader import PointReaderMetadata
 from py3dtiles.tilers.base_tiler import Tiler
 from py3dtiles.tileset.content import read_binary_tile_content
-from py3dtiles.utils import (
-    READER_MAP,
-    compute_spacing,
-    make_aabb_valid,
-    node_from_name,
-    node_name_to_path,
-)
+from py3dtiles.tileset.tileset import TileSet
+from py3dtiles.utils import READER_MAP, node_from_name, node_name_to_path
 
 from .matrix_manipulation import (
     make_rotation_matrix,
@@ -70,9 +67,9 @@ def can_pnts_be_written(
 class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     name = b"points"
 
-    file_info: Dict[str, Any]
-    root_aabb: npt.NDArray[np.float64]
-    root_scale: npt.NDArray[np.float32]
+    file_info: PointReaderMetadata
+    root_aabb: Aabb
+    root_scale: Vec3
     root_spacing: float
     node_store: SharedNodeStore
     state: PointState
@@ -140,7 +137,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
         self.node_store = SharedNodeStore(working_dir)
 
-        self.state = PointState(self.file_info["portions"], max(1, number_of_jobs // 2))
+        self.state = PointState(self.file_info.portions, max(1, number_of_jobs // 2))
 
         self.shared_metadata = PointSharedMetadata(
             transformer,
@@ -158,12 +155,12 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self,
         crs_in: Optional[CRS],
         force_crs_in: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> PointReaderMetadata:
 
         pointcloud_file_portions = []
         aabb = None
         total_point_count = 0
-        avg_min = np.array([0.0, 0.0, 0.0])
+        avg_min = Vec3(x=0.0, y=0.0, z=0.0)
 
         # read all input files headers and determine the aabb/spacing
         for file in self.files:
@@ -178,14 +175,13 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
             file_info = reader.get_metadata(file)
 
-            pointcloud_file_portions += file_info["portions"]
+            pointcloud_file_portions += file_info.portions
             if aabb is None:
-                aabb = file_info["aabb"]
+                aabb = file_info.aabb
             else:
-                aabb[0] = np.minimum(aabb[0], file_info["aabb"][0])
-                aabb[1] = np.maximum(aabb[1], file_info["aabb"][1])
+                aabb.extend(file_info.aabb)
 
-            file_crs_in = file_info["crs_in"]
+            file_crs_in = file_info.crs_in
             if file_crs_in is not None:
                 if crs_in is None:
                     crs_in = file_crs_in
@@ -194,8 +190,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                         "All input files should have the same srs in, currently there are a mix of"
                         f" {crs_in} and {file_crs_in}"
                     )
-            total_point_count += file_info["point_count"]
-            avg_min += file_info["avg_min"] / len(self.files)
+            total_point_count += file_info.point_count
+            avg_min.add(file_info.aabb.min.clone().divide_scalar(len(self.files)))
 
         # The fact self.files is not empty have been checked before, so this shouldn't happen
         # but this keeps mypy happy and also serve as "defensive programming"
@@ -203,23 +199,23 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             raise RuntimeError("No aabb could be computed!")
         # correct aabb, so that we don't have null sized box
         # we add 10^-5, supposing it's reasonable for most use case
-        make_aabb_valid(aabb)
-        return {
-            "portions": pointcloud_file_portions,
-            "aabb": aabb,
-            "crs_in": crs_in,
-            "point_count": total_point_count,
-            "avg_min": avg_min,
-        }
+        aabb.make_valid()
+        return PointReaderMetadata(
+            portions=pointcloud_file_portions,
+            aabb=aabb,
+            crs_in=crs_in,
+            point_count=total_point_count,
+            avg_min=avg_min,
+        )
 
     def get_transformer(self, crs_out: Optional[CRS]) -> Optional[Transformer]:
         if crs_out:
-            if self.file_info["crs_in"] is None:
+            if self.file_info.crs_in is None:
                 raise SrsInMissingException(
                     "None file has a input srs specified. Should be provided."
                 )
 
-            transformer = Transformer.from_crs(self.file_info["crs_in"], crs_out)
+            transformer = Transformer.from_crs(self.file_info.crs_in, crs_out)
         else:
             transformer = None
 
@@ -227,23 +223,22 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
     def get_rotation_matrix(
         self, crs_out: Optional[CRS], transformer: Optional[Transformer]
-    ) -> Tuple[
-        npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]
-    ]:
-        avg_min: npt.NDArray[np.float64] = self.file_info["avg_min"]
-        aabb: npt.NDArray[np.float64] = self.file_info["aabb"]
+    ) -> Tuple[npt.NDArray[np.float64], Aabb, Vec3]:
+        # TODO keep avg_min in Vec3 and make the conversion just before make_rotation_matrix?
+        avg_min = self.file_info.avg_min.to_numpy_array()
+        aabb = self.file_info.aabb
 
         rotation_matrix: npt.NDArray[np.float64] = np.identity(4)
         if crs_out is not None and transformer is not None:
 
             bl: npt.NDArray[np.float64] = np.array(
-                list(transformer.transform(aabb[0][0], aabb[0][1], aabb[0][2]))
+                list(transformer.transform(aabb.min.x, aabb.min.y, aabb.min.z))
             )
             tr: npt.NDArray[np.float64] = np.array(
-                list(transformer.transform(aabb[1][0], aabb[1][1], aabb[1][2]))
+                list(transformer.transform(aabb.max.x, aabb.max.y, aabb.max.z))
             )
             br: npt.NDArray[np.float64] = np.array(
-                list(transformer.transform(aabb[1][0], aabb[0][1], aabb[0][2]))
+                list(transformer.transform(aabb.max.x, aabb.min.y, aabb.min.z))
             )
 
             avg_min = np.array(
@@ -269,33 +264,33 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                 bl = np.dot(bl, rotation_matrix_part)
                 tr = np.dot(tr, rotation_matrix_part)
 
-            root_aabb = np.array([np.minimum(bl, tr), np.maximum(bl, tr)])
+            root_aabb = Aabb.from_array(np.minimum(bl, tr), np.maximum(bl, tr))
         else:
             # offset
-            root_aabb = aabb - avg_min
+            root_aabb = dataclasses.replace(aabb)
+            root_aabb.apply_offset(Vec3.from_array(avg_min))
 
-        return rotation_matrix, root_aabb, avg_min
+        return rotation_matrix, root_aabb, Vec3.from_array(avg_min)
 
-    def get_root_aabb(
-        self, original_aabb: npt.NDArray[np.float64]
-    ) -> Tuple[npt.NDArray[np.float64], npt.NDArray[np.float32], float]:
-        base_spacing = compute_spacing(original_aabb)
+    def get_root_aabb(self, original_aabb: Aabb) -> Tuple[Aabb, Vec3, float]:
+        base_spacing = original_aabb.compute_spacing()
         if base_spacing > 10:
-            root_scale = np.array([0.01, 0.01, 0.01])
+            root_scale = Vec3.from_array([0.01, 0.01, 0.01])
         elif base_spacing > 1:
-            root_scale = np.array([0.1, 0.1, 0.1])
+            root_scale = Vec3.from_array([0.1, 0.1, 0.1])
         else:
-            root_scale = np.array([1, 1, 1])
+            root_scale = Vec3.from_array([1, 1, 1])
 
-        root_aabb = original_aabb * root_scale
-        root_spacing = compute_spacing(root_aabb)
+        root_aabb = dataclasses.replace(original_aabb)
+        root_aabb.apply_scale(root_scale)
+        root_spacing = root_aabb.compute_spacing()
         return root_aabb, root_scale, root_spacing
 
     def print_summary(self) -> None:
         print("Summary:")
-        print("  - points to process: {}".format(self.file_info["point_count"]))
+        print(f"  - points to process: {self.file_info.point_count}")
         print(f"  - offset to use: {self.avg_min}")
-        print(f"  - root spacing: {self.root_spacing / self.root_scale[0]}")
+        print(f"  - root spacing: {self.root_spacing / self.root_scale.x}")
         print(f"  - root aabb: {self.root_aabb}")
         print(f"  - original aabb: {self.original_aabb}")
         print(f"  - scale: {self.root_scale}")
@@ -303,21 +298,20 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     def send_file_to_read(self) -> Tuple[bytes, List[bytes]]:
         if self.verbosity >= 1:
             print(f"Submit next portion {self.state.point_cloud_file_parts[-1]}")
-        file, portion = self.state.point_cloud_file_parts.pop()
-        self.state.points_in_progress += portion[1] - portion[0]
+        desc = self.state.point_cloud_file_parts.pop()
+        self.state.points_in_progress += desc.portion.stop - desc.portion.start
 
         self.state.number_of_reading_jobs += 1
 
         return PointManagerMessage.READ_FILE.value, [
             pickle.dumps(
                 {
-                    "filename": file,
-                    "offset_scale": (
-                        -self.avg_min,
-                        self.root_scale,
-                        self.rotation_matrix[:3, :3].T,
+                    "portion_desc": desc,
+                    "offset_scale": OffsetScale(
+                        offset=self.avg_min.clone().negate(),
+                        scale=self.root_scale,
+                        rotation_matrix=self.rotation_matrix[:3, :3].T,
                     ),
-                    "portion": portion,
                 }
             ),
         ]
@@ -452,28 +446,24 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             self.state.waiting_writing_nodes.clear()
 
     def validate_binary_data(self) -> None:
-        if self.state.points_in_pnts != self.file_info["point_count"]:
+        if self.state.points_in_pnts != self.file_info.point_count:
             raise ValueError(
                 "Invalid point count in the written .pnts"
-                + f"(expected: {self.file_info['point_count']}, was: {self.state.points_in_pnts})"
+                + f"(expected: {self.file_info.point_count}, was: {self.state.points_in_pnts})"
             )
 
     def write_tileset(self) -> None:
         # compute tile transform matrix
         transform = np.linalg.inv(self.rotation_matrix)
-        transform = np.dot(transform, make_scale_matrix(1.0 / self.root_scale[0]))
+        transform = np.dot(transform, make_scale_matrix(1.0 / self.root_scale.x))
         transform = np.dot(make_translation_matrix(self.avg_min), transform)
 
         # Create the root tile by sampling (or taking all points?) of child nodes
         root_node = Node(b"", self.root_aabb, self.root_spacing * 2)
         root_node.children = []
-        inv_aabb_size = (
-            1.0
-            / np.maximum(
-                MIN_POINT_SIZE,
-                self.root_aabb[1] - self.root_aabb[0],
-            )
-        ).astype(np.float32)
+        inv_aabb_size = Vec3(x=1.0, y=1.0, z=1.0).divide(
+            self.root_aabb.get_size().max(MIN_POINT_SIZE)
+        )
         for child_num in range(8):
             tile_path = node_name_to_path(
                 self.out_folder, str(child_num).encode("ascii"), ".pnts"
@@ -511,8 +501,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                 else:
                     classification = np.zeros((fth.points_length, 1), dtype=np.uint8)
                 root_node.grid.insert(
-                    self.root_aabb[0].astype(np.float32),
-                    inv_aabb_size,
+                    self.root_aabb.min.to_numpy_array(),
+                    inv_aabb_size.to_numpy_array(),
                     xyz.copy(),
                     rgb,
                     classification,
@@ -527,40 +517,32 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         )
 
         pool_executor = concurrent.futures.ProcessPoolExecutor()
-        root_tileset = node_from_name(
-            b"", self.root_aabb, self.root_spacing
-        ).to_tileset(self.out_folder, self.root_scale, None, 0, pool_executor)
+        root_tile = node_from_name(b"", self.root_aabb, self.root_spacing).to_tileset(
+            self.out_folder, self.root_scale, None, 0, pool_executor
+        )
         pool_executor.shutdown()
 
-        if root_tileset is None:
+        if root_tile is None:
             raise RuntimeError(
                 "root_tileset cannot be None here. This is likely a tiler bug."
             )
 
-        root_tileset["transform"] = transform.T.reshape(16).tolist()
-        root_tileset[
-            "refine"
-        ] = "REPLACE"  # The root tile is in the "REPLACE" refine mode
-        if "children" in root_tileset:
-            # And children with the "ADD" refine mode
-            # No need to set this property in their children, they will take the parent value if it is not present
-            for child in root_tileset["children"]:
-                child["refine"] = "ADD"
+        root_tile.transform = transform.reshape(16, order="F")
+        root_tile.set_refine_mode(
+            "REPLACE"
+        )  # The root tile is in the "REPLACE" refine mode
+        # And children with the "ADD" refine mode
+        # No need to set this property in their children, they will take the parent value if it is not present
+        for child in root_tile.children:
+            child.set_refine_mode("ADD")
 
-        geometric_error = (
-            np.linalg.norm(self.root_aabb[1] - self.root_aabb[0]) / self.root_scale[0]
+        geometric_error = float(
+            np.linalg.norm(self.root_aabb.get_size().to_numpy_array())
+            / self.root_scale.x
         )
-        tileset = {
-            "asset": {
-                "version": "1.0",
-            },
-            "geometricError": geometric_error,
-            "root": root_tileset,
-        }
-
-        tileset_path = self.out_folder / "tileset.json"
-        with tileset_path.open("w") as f:
-            f.write(json.dumps(tileset))
+        tileset = TileSet(geometric_error=geometric_error)
+        tileset.root_tile = root_tile
+        tileset.write_as_json(self.out_folder / "tileset.json")
 
     def benchmark(self, benchmark_id: str, startup: float) -> None:
         print(
@@ -608,9 +590,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             print(
                 "{} % points in {} sec [{} tasks, {} nodes, {} wip]".format(
                     round(
-                        100
-                        * self.state.processed_points
-                        / self.file_info["point_count"],
+                        100 * self.state.processed_points / self.file_info.point_count,
                         2,
                     ),
                     round(now, 1),
@@ -622,7 +602,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
         elif self.verbosity >= 0:
             percent = round(
-                100 * self.state.processed_points / self.file_info["point_count"],
+                100 * self.state.processed_points / self.file_info.point_count,
                 2,
             )
             time_left = (100 - percent) * now / (percent + 0.001)
