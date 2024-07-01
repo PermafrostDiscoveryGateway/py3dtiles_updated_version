@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import struct
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -195,6 +196,38 @@ class B3dmBody(TileContentBody):
                 np.frombuffer(b"".join(self.gltf.save_to_bytes()), dtype=np.uint8),
             )
         )
+
+    def get_aggregated_positions(self) -> npt.NDArray[Any]:
+        """
+        Get the positions in a b3dm in a numpy array.
+
+
+        """
+        gltf = self.gltf
+
+        # get the first mesh in the current scene (we only have one mesh currently)
+        mesh = gltf.meshes[gltf.scenes[gltf.scene].nodes[0]]
+
+        # get the vertices for each primitive in the mesh (in this example there is only one)
+        for primitive in mesh.primitives:
+
+            # get the binary data for this mesh primitive from the buffer
+            accessor = gltf.accessors[primitive.attributes.POSITION]
+            bufferView = gltf.bufferViews[accessor.bufferView]
+            buffer = gltf.buffers[bufferView.buffer]
+            data = gltf.get_data_from_buffer_uri(buffer.uri)
+
+            # pull each vertex from the binary buffer and convert it into a tuple of python floats
+            vertices = []
+            for i in range(accessor.count):
+                index = (
+                    bufferView.byteOffset + accessor.byteOffset + i * 12
+                )  # the location in the buffer of this vertex
+                d = data[index : index + 12]  # the vertex data
+                v = struct.unpack("<fff", d)  # convert from base64 to three floats
+                vertices.append(v)
+
+        return np.array(vertices)
 
     @staticmethod
     def from_numpy_arrays(
