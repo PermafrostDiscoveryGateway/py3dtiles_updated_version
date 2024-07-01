@@ -415,10 +415,6 @@ class Node:
             else:
                 parent_intensity = np.array([], dtype=np.uint8)
 
-            parent_xyz_float = parent_xyz.reshape((parent_fth.points_length, 3))
-            # update aabb based on real values
-            parent_bounding_volume = BoundingVolumeBox.from_points(parent_xyz_float)
-
             parent_xyz = np.concatenate((parent_xyz, xyz))
 
             if fth.colors != SemanticPoint.NONE:
@@ -447,12 +443,6 @@ class Node:
                         tile_content.body.batch_table.get_binary_property("Intensity"),
                     )
                 )
-
-            # update aabb
-            xyz_float = xyz.view(np.float32).reshape((fth.points_length, 3))
-            new_bounding_volume_box = BoundingVolumeBox.from_points(xyz_float)
-
-            parent_bounding_volume.add(new_bounding_volume_box)
 
             parent_pnts_path.unlink()
             points_to_pnts_file(
