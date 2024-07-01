@@ -4,6 +4,7 @@ from filecmp import cmp
 from pathlib import Path
 
 import numpy as np
+from numpy.testing import assert_array_equal
 
 from py3dtiles.tilers.b3dm.wkb_utils import TriangleSoup
 from py3dtiles.tileset.content import B3dm, B3dmHeader, read_binary_tile_content
@@ -330,3 +331,248 @@ class TestTexturedTileBuilder(unittest.TestCase):
             count=normals_accessor.count * 3,
         ).reshape(normals_accessor.count, 3)
         np.testing.assert_array_equal(normals, ts.compute_normals())
+
+
+def test_from_numpy_arrays(tmp_dir: Path) -> None:
+    print(tmp_dir)
+    path = tmp_dir / "test.b3dm"
+    positions = np.array(
+        [[1.0, 2.0, 3.0], [5.0, 6.0, 7.0], [9.0, 11.0, 13.0]], dtype=np.float32
+    )
+    faces = np.array([0, 2, 1])
+    b3dm = B3dm.from_numpy_arrays(positions, faces)
+    b3dm.save_as(path)
+
+    # load it
+    b3dm2 = read_binary_tile_content(path)
+    assert isinstance(b3dm2, B3dm)
+    positions2 = b3dm2.body.get_aggregated_positions()
+    assert_array_equal(positions2, positions)
+
+    # other examples
+    path2 = tmp_dir / "test2.b3dm"
+    positions = np.array(
+        [
+            [
+                3.8,
+                4.25,
+                2.5,
+            ],
+            [
+                0.3,
+                4.25,
+                2.5,
+            ],
+            [
+                3.8,
+                4.23,
+                2.5,
+            ],
+            [
+                7.41,
+                4.23,
+                2.5,
+            ],
+            [
+                7.41,
+                5.75,
+                2.5,
+            ],
+            [
+                0.3,
+                5.75,
+                2.5,
+            ],
+            [
+                3.8,
+                4.23,
+                2.26,
+            ],
+            [
+                7.41,
+                4.23,
+                2.26,
+            ],
+            [
+                7.41,
+                4.03,
+                2.26,
+            ],
+            [
+                7.41,
+                4.03,
+                2.5,
+            ],
+            [
+                7.41,
+                4.01,
+                2.5,
+            ],
+            [
+                7.41,
+                4.01,
+                0.0,
+            ],
+            [
+                7.41,
+                5.75,
+                0.0,
+            ],
+            [
+                0.3,
+                5.75,
+                0.0,
+            ],
+            [
+                0.3,
+                4.25,
+                0.0,
+            ],
+            [
+                3.8,
+                4.25,
+                0.0,
+            ],
+            [
+                3.8,
+                4.03,
+                2.26,
+            ],
+            [
+                3.8,
+                4.03,
+                2.5,
+            ],
+            [
+                3.8,
+                4.01,
+                0.0,
+            ],
+            [
+                3.8,
+                4.01,
+                2.5,
+            ],
+        ],
+        dtype=np.float32,
+    )
+
+    faces = np.array(
+        [
+            0,
+            5,
+            1,
+            3,
+            0,
+            2,
+            4,
+            0,
+            3,
+            4,
+            5,
+            0,
+            7,
+            2,
+            6,
+            7,
+            3,
+            2,
+            7,
+            11,
+            12,
+            7,
+            12,
+            4,
+            8,
+            11,
+            7,
+            3,
+            7,
+            4,
+            10,
+            8,
+            9,
+            10,
+            11,
+            8,
+            4,
+            13,
+            5,
+            4,
+            12,
+            13,
+            14,
+            1,
+            5,
+            14,
+            5,
+            13,
+            15,
+            0,
+            1,
+            15,
+            1,
+            14,
+            6,
+            2,
+            0,
+            16,
+            19,
+            17,
+            15,
+            6,
+            0,
+            18,
+            16,
+            6,
+            18,
+            6,
+            15,
+            18,
+            19,
+            16,
+            7,
+            6,
+            16,
+            7,
+            16,
+            8,
+            9,
+            8,
+            16,
+            9,
+            16,
+            17,
+            9,
+            19,
+            10,
+            9,
+            17,
+            19,
+            11,
+            10,
+            19,
+            11,
+            19,
+            18,
+            15,
+            11,
+            18,
+            15,
+            12,
+            11,
+            13,
+            15,
+            14,
+            13,
+            12,
+            15,
+        ]
+    )
+    b3dm = B3dm.from_numpy_arrays(positions, faces)
+    b3dm.save_as(path2)
+    # load it
+    b3dm3 = read_binary_tile_content(path2)
+    assert isinstance(b3dm3, B3dm)
+    positions3 = b3dm3.body.get_aggregated_positions()
+    assert_array_equal(positions3, positions)
