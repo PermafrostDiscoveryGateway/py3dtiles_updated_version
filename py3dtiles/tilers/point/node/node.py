@@ -383,7 +383,7 @@ class Node:
         xyz = tile_content.body.feature_table.body.position
 
         # check if this node should be merged in the parent.
-        prune = False  # prune only if the node is a leaf
+        prune_leaf = False  # prune only if the node is a leaf
 
         # If this child is small enough, merge in the current tile
         if parent_node is not None and depth > 1 and fth.points_length < 100:
@@ -461,10 +461,10 @@ class Node:
                 len(parent_intensity) != 0,
             )
             pnts_path.unlink()
-            prune = True
+            prune_leaf = True
 
         content_uri = None
-        if not prune:
+        if not prune_leaf:
             content_uri = pnts_path.relative_to(folder)
             xyz_float = xyz.view(np.float32).reshape((fth.points_length, 3))
 
