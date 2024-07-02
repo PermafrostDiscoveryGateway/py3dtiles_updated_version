@@ -18,7 +18,7 @@ from py3dtiles.tileset import BoundingVolumeBox, Tile, TileSet
 from py3dtiles.tileset.extension.batch_table_hierarchy_extension import (
     BatchTableHierarchy,
 )
-from py3dtiles.typing import ExtraFieldsDescription
+from py3dtiles.typing import BatchTableHeaderDataType, ExtraFieldsDescription
 from py3dtiles.utils import compute_spacing
 
 from .fixtures.mock_extension import MockExtension
@@ -321,6 +321,30 @@ def batch_table_hierarchy_with_instances() -> BatchTableHierarchy:
     wall_class.add_instance({"color": "brown"}, [building_93])
     wall_class.add_instance({"color": "black"}, [building_93])
     return bth
+
+
+@fixture
+def batch_table_header_dict_only_binary() -> BatchTableHeaderDataType:
+    return {
+        "binProperty1": {
+            "byteOffset": 0,
+            "componentType": "UNSIGNED_BYTE",
+            "type": "SCALAR",
+        },
+        "binProperty2": {
+            "byteOffset": 4 * 1 * 1,
+            "componentType": "INT",
+            "type": "VEC2",
+        },
+    }
+
+
+@fixture
+def batch_table_header_dict_only_json() -> BatchTableHeaderDataType:
+    return {
+        "property1": [1, 2, 3, 4],
+        "property2": [["a", "b"], ["a", "b"], ["a", "b"], ["a", "b"]],
+    }
 
 
 @fixture
