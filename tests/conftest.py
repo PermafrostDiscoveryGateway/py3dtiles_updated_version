@@ -1,7 +1,7 @@
 import copy
 import json
 import shutil
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -149,6 +149,24 @@ def buggy_ply_data(request) -> dict[str, Any]:  # type: ignore [no-untyped-def]
         "data": ply_data,
         "msg": "vertex" if request.param == "wrongname" else "x, y, z",
     }
+
+
+@fixture
+def dummy_bbox_matrix() -> Generator[list[int], None, None]:
+    # fmt: off
+    yield [
+        1, 2, 3, 4,
+        5, 6, 7, 8,
+        9, 10, 11, 12,
+    ]
+    # fmt: on
+
+
+@fixture
+def bounding_box_sample(dummy_bbox_matrix: list[int]) -> BoundingVolumeBox:
+    bounding_volume_box = BoundingVolumeBox()
+    bounding_volume_box.set_from_list(dummy_bbox_matrix)
+    return bounding_volume_box
 
 
 @fixture
