@@ -251,6 +251,11 @@ def tileset_on_disk_with_sub_tileset_path(
 
 
 @fixture
+def pnts_filepath(fixtures_dir: Path) -> Path:
+    return fixtures_dir / "pointCloudRGB.pnts"
+
+
+@fixture
 def batch_table_hierarchy_reference_file(fixtures_dir: Path) -> Path:
     return fixtures_dir / "batch_table_hierarchy_reference_sample.json"
 
