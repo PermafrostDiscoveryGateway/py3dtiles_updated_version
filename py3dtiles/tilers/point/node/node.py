@@ -384,7 +384,7 @@ class Node:
         xyz = tile_content.body.feature_table.body.position
 
         # check if this node should be merged in the parent.
-        prune = False  # prune only if the node is a leaf
+        prune_leaf = False  # prune only if the node is a leaf
 
         # If this child is small enough, merge in the current tile
         if parent_node is not None and depth > 1 and fth.points_length < 100:
@@ -416,10 +416,6 @@ class Node:
             else:
                 parent_intensity = np.array([], dtype=np.uint8)
 
-            parent_xyz_float = parent_xyz.reshape((parent_fth.points_length, 3))
-            # update aabb based on real values
-            parent_bounding_volume = BoundingVolumeBox.from_points(parent_xyz_float)
-
             parent_xyz = np.concatenate((parent_xyz, xyz))
 
             if fth.colors != SemanticPoint.NONE:
@@ -449,12 +445,6 @@ class Node:
                     )
                 )
 
-            # update aabb
-            xyz_float = xyz.view(np.float32).reshape((fth.points_length, 3))
-            new_bounding_volume_box = BoundingVolumeBox.from_points(xyz_float)
-
-            parent_bounding_volume.add(new_bounding_volume_box)
-
             parent_pnts_path.unlink()
             points_to_pnts_file(
                 parent_node.name,
@@ -472,10 +462,10 @@ class Node:
                 len(parent_intensity) != 0,
             )
             pnts_path.unlink()
-            prune = True
+            prune_leaf = True
 
         content_uri = None
-        if not prune:
+        if not prune_leaf:
             content_uri = pnts_path.relative_to(folder)
             xyz_float = xyz.view(np.float32).reshape((fth.points_length, 3))
 
