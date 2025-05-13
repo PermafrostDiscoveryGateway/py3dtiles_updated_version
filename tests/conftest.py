@@ -1,7 +1,7 @@
 import copy
 import json
 import shutil
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +18,7 @@ from py3dtiles.tileset import BoundingVolumeBox, Tile, TileSet
 from py3dtiles.tileset.extension.batch_table_hierarchy_extension import (
     BatchTableHierarchy,
 )
-from py3dtiles.typing import ExtraFieldsDescription
+from py3dtiles.typing import BatchTableHeaderDataType, ExtraFieldsDescription
 from py3dtiles.utils import compute_spacing
 
 from .fixtures.mock_extension import MockExtension
@@ -152,6 +152,24 @@ def buggy_ply_data(request) -> dict[str, Any]:  # type: ignore [no-untyped-def]
 
 
 @fixture
+def dummy_bbox_matrix() -> Generator[list[int], None, None]:
+    # fmt: off
+    yield [
+        1, 2, 3, 4,
+        5, 6, 7, 8,
+        9, 10, 11, 12,
+    ]
+    # fmt: on
+
+
+@fixture
+def bounding_box_sample(dummy_bbox_matrix: list[int]) -> BoundingVolumeBox:
+    bounding_volume_box = BoundingVolumeBox()
+    bounding_volume_box.set_from_list(dummy_bbox_matrix)
+    return bounding_volume_box
+
+
+@fixture
 def node() -> Node:
     bbox = np.array([[0, 0, 0], [2, 2, 2]])
     return Node(
@@ -233,6 +251,11 @@ def tileset_on_disk_with_sub_tileset_path(
 
 
 @fixture
+def pnts_filepath(fixtures_dir: Path) -> Path:
+    return fixtures_dir / "pointCloudRGB.pnts"
+
+
+@fixture
 def batch_table_hierarchy_reference_file(fixtures_dir: Path) -> Path:
     return fixtures_dir / "batch_table_hierarchy_reference_sample.json"
 
@@ -298,6 +321,30 @@ def batch_table_hierarchy_with_instances() -> BatchTableHierarchy:
     wall_class.add_instance({"color": "brown"}, [building_93])
     wall_class.add_instance({"color": "black"}, [building_93])
     return bth
+
+
+@fixture
+def batch_table_header_dict_only_binary() -> BatchTableHeaderDataType:
+    return {
+        "binProperty1": {
+            "byteOffset": 0,
+            "componentType": "UNSIGNED_BYTE",
+            "type": "SCALAR",
+        },
+        "binProperty2": {
+            "byteOffset": 4 * 1 * 1,
+            "componentType": "INT",
+            "type": "VEC2",
+        },
+    }
+
+
+@fixture
+def batch_table_header_dict_only_json() -> BatchTableHeaderDataType:
+    return {
+        "property1": [1, 2, 3, 4],
+        "property2": [["a", "b"], ["a", "b"], ["a", "b"], ["a", "b"]],
+    }
 
 
 @fixture

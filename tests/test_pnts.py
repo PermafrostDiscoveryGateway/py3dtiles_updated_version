@@ -1,4 +1,3 @@
-import unittest
 from pathlib import Path
 
 import numpy as np
@@ -11,16 +10,16 @@ from py3dtiles.tileset.content.pnts_feature_table import (
 )
 
 
-class TestTileContentReader(unittest.TestCase):
-    def test_read(self) -> None:
-        tile = Pnts.from_file(Path("tests/fixtures/pointCloudRGB.pnts"))
+class TestTileContentReader:
+    def test_read(self, pnts_filepath: Path) -> None:
+        tile = Pnts.from_file(pnts_filepath)
 
-        self.assertEqual(tile.header.version, 1.0)
-        self.assertEqual(tile.header.tile_byte_length, 15176)
-        self.assertEqual(tile.header.ft_json_byte_length, 148)
-        self.assertEqual(tile.header.ft_bin_byte_length, 15000)
-        self.assertEqual(tile.header.bt_json_byte_length, 0)
-        self.assertEqual(tile.header.bt_bin_byte_length, 0)
+        assert tile.header.version == 1.0
+        assert tile.header.tile_byte_length == 15176
+        assert tile.header.ft_json_byte_length == 148
+        assert tile.header.ft_bin_byte_length == 15000
+        assert tile.header.bt_json_byte_length == 0
+        assert tile.header.bt_bin_byte_length == 0
 
         feature_table = tile.body.feature_table
         pt_color = feature_table.get_feature_color_at(0)
@@ -31,10 +30,8 @@ class TestTileContentReader(unittest.TestCase):
             pt_color,
         )
 
-    def test_str(self) -> None:
-        tile_content = read_binary_tile_content(
-            Path("tests/fixtures/pointCloudRGB.pnts")
-        )
+    def test_str(self, pnts_filepath: Path) -> None:
+        tile_content = read_binary_tile_content(pnts_filepath)
         expected_string_components = [
             "------ Tile header ------",
             "magic: b'pnts'",
@@ -59,9 +56,9 @@ class TestTileContentReader(unittest.TestCase):
             assert expected_line == line
 
 
-class TestTileBuilder(unittest.TestCase):
-    def test_build_without_colors(self) -> None:
-        tread = Pnts.from_file(Path("tests/fixtures/pointCloudRGB.pnts"))
+class TestTileBuilder:
+    def test_build_without_colors(self, pnts_filepath: Path) -> None:
+        tread = Pnts.from_file(pnts_filepath)
         feature_0_position = tread.body.feature_table.get_feature_position_at(0)
 
         # create features
@@ -87,31 +84,29 @@ class TestTileBuilder(unittest.TestCase):
         # get an array
         tile_arr = t.to_array()
         t2 = Pnts.from_array(tile_arr)
-        self.assertEqual(t2.header.version, 1.0)
+        assert t2.header.version == 1.0
 
         # Test the tile byte length
-        self.assertEqual(t2.header.tile_byte_length, 12152)
-        self.assertEqual(
-            t2.header.tile_byte_length % 8, 0
-        )  # tile bytes must be 8-byte aligned
+        assert t2.header.tile_byte_length == 12152
+        assert t2.header.tile_byte_length % 8 == 0  # tile bytes must be 8-byte aligned
 
         # Test the feature table byte lengths
         json_feature_table_end = PntsHeader.BYTE_LENGTH + t2.header.ft_json_byte_length
-        self.assertEqual(json_feature_table_end % 8, 0)
-        self.assertEqual(t2.header.ft_json_byte_length, 124)
+        assert json_feature_table_end % 8 == 0
+        assert t2.header.ft_json_byte_length == 124
         bin_feature_table_end = json_feature_table_end + t2.header.ft_bin_byte_length
-        self.assertEqual(bin_feature_table_end % 8, 0)
-        self.assertEqual(t2.header.ft_bin_byte_length, 12000)
+        assert bin_feature_table_end % 8 == 0
+        assert t2.header.ft_bin_byte_length == 12000
 
-        self.assertEqual(t2.header.bt_json_byte_length, 0)
-        self.assertEqual(t2.header.bt_bin_byte_length, 0)
+        assert t2.header.bt_json_byte_length == 0
+        assert t2.header.bt_bin_byte_length == 0
 
         feature_table = t.body.feature_table
 
         assert_array_equal(feature_0_position, feature_table.get_feature_position_at(0))
 
-    def test_build(self) -> None:
-        tread = Pnts.from_file(Path("tests/fixtures/pointCloudRGB.pnts"))
+    def test_build(self, pnts_filepath: Path) -> None:
+        tread = Pnts.from_file(pnts_filepath)
 
         # create features
         positions = []
@@ -140,24 +135,22 @@ class TestTileBuilder(unittest.TestCase):
         # get an array
         tile_arr = t.to_array()
         t2 = Pnts.from_array(tile_arr)
-        self.assertEqual(t2.header.version, 1.0)
+        assert t2.header.version == 1.0
 
         # Test the tile byte length
-        self.assertEqual(t2.header.tile_byte_length, 15176)
-        self.assertEqual(
-            t2.header.tile_byte_length % 8, 0
-        )  # tile bytes must be 8-byte aligned
+        assert t2.header.tile_byte_length == 15176
+        assert t2.header.tile_byte_length % 8 == 0  # tile bytes must be 8-byte aligned
 
         # Test the feature table byte lengths
         json_feature_table_end = PntsHeader.BYTE_LENGTH + t2.header.ft_json_byte_length
-        self.assertEqual(json_feature_table_end % 8, 0)
-        self.assertEqual(t2.header.ft_json_byte_length, 148)
+        assert json_feature_table_end % 8 == 0
+        assert t2.header.ft_json_byte_length == 148
         bin_feature_table_end = json_feature_table_end + t2.header.ft_bin_byte_length
-        self.assertEqual(bin_feature_table_end % 8, 0)
-        self.assertEqual(t2.header.ft_bin_byte_length, 15000)
+        assert bin_feature_table_end % 8 == 0
+        assert t2.header.ft_bin_byte_length == 15000
 
-        self.assertEqual(t2.header.bt_json_byte_length, 0)
-        self.assertEqual(t2.header.bt_bin_byte_length, 0)
+        assert t2.header.bt_json_byte_length == 0
+        assert t2.header.bt_bin_byte_length == 0
 
         feature_table = t.body.feature_table
         pt_color = feature_table.get_feature_color_at(0)
