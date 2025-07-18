@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, Union
 
 from py3dtiles.tileset.tileset import TileSet
 
@@ -46,7 +46,7 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
     shared_metadata: _SharedMetadataT
 
     @abstractmethod
-    def supports(self, file: Path) -> bool:
+    def supports(self, file: Path, postgresql_table: bool) -> bool:
         """
         This function tells the main process if this tiler supports this file or not.
 
@@ -59,7 +59,11 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
 
     @abstractmethod
     def initialize(
-        self, files: list[Path], working_dir: Path, out_folder: Path
+        self,
+        files_tables: Union[list[Path], list[str]],
+        working_dir: Path,
+        out_folder: Path,
+        postgresql_conn: str = "",
     ) -> None:
         """
         This method will be called first by convert to initialize the conversion

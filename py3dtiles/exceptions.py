@@ -21,13 +21,15 @@ class TilerException(Py3dtilesException):
 
 class TilerNotFoundException(Py3dtilesException):
     """
-    Exception raised when the convert process cannot assign a file to a tiler
+    Exception raised when the convert process cannot assign a file or a table to a tiler
     """
 
-    def __init__(self, files: list[Path]):
-        self.files = files
-        message = ", ".join([str(f) for f in self.files])
-        super().__init__(f"Cannot find tiler for the following files: {message}")
+    def __init__(self, files_tables: list[Path]):
+        self.files_tables = files_tables
+        message = ", ".join([str(f) for f in self.files_tables])
+        super().__init__(
+            f"Cannot find tiler for the following files (or tables) : {message}"
+        )
 
 
 class WorkerException(TilerException):

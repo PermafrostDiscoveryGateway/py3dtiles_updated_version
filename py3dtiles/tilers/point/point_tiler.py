@@ -10,7 +10,7 @@ import numpy as np
 import numpy.typing as npt
 from pyproj import CRS, Transformer
 
-from py3dtiles.constants import CPU_COUNT, DEFAULT_CACHE_SIZE
+from py3dtiles.constants import CPU_COUNT, DEFAULT_CACHE_SIZE, EXTENSION_POSTGRESQL
 from py3dtiles.exceptions import (
     SrsInMissingException,
     SrsInMixinException,
@@ -108,6 +108,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     transformer: Optional[Transformer]
     number_of_jobs: int
     shared_metadata: PointSharedMetadata
+    postgresql_conn: str
 
     def __init__(
         self,
@@ -121,6 +122,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         verbosity: int = 0,
         number_of_jobs: int = CPU_COUNT,
         extra_fields: Optional[list[str]] = None,
+        postgresql_conn: str = None,
     ):
         """
         Constructs a PointTiler
@@ -142,6 +144,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self.verbosity = verbosity
         self.number_of_jobs = number_of_jobs
 
+        self.postgresql_conn = postgresql_conn
+
     def get_worker(self) -> PointTilerWorker:
         return PointTilerWorker(self.shared_metadata)
 
@@ -155,11 +159,23 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             yield self.send_file_to_read()
 
     def initialize(
-        self, files: list[Path], working_dir: Path, out_folder: Path
+        self,
+        files_tables: Union[list[Path], list[str]],
+        working_dir: Path,
+        out_folder: Path,
+        postgresql_conn: str = "",
     ) -> None:
-        self.files = files
+        self.files_tables = files_tables
         self.out_folder = out_folder
-        self.files_info = self.get_files_info(self.crs_in, self.force_crs_in)
+        self.postgresql_conn = postgresql_conn
+
+        if postgresql_conn:
+            self.files_tables_info = self.get_tables_info(
+                self.crs_in, self.force_crs_in, self.postgresql_conn
+            )
+        else:
+            self.files_tables_info = self.get_files_info(self.crs_in, self.force_crs_in)
+
         self.transformer = self.get_transformer(
             self.crs_out, always_xy=self.pyproj_always_xy
         )
@@ -176,7 +192,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self.node_store = SharedNodeStore(working_dir)
 
         self.state = PointState(
-            self.files_info["portions"], max(1, self.number_of_jobs // 2)
+            self.files_tables_info["portions"], max(1, self.number_of_jobs // 2)
         )
 
         self.shared_metadata = PointSharedMetadata(
@@ -187,13 +203,93 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             self.out_folder,
             self.rgb,
             self.color_scale,
-            self.files_info["extra_fields"],
+            self.files_tables_info["extra_fields"],
             self.verbosity,
         )
 
-    def supports(self, file: Path) -> bool:
-        extension = file.suffix.lower()
-        return extension in READER_MAP
+    def supports(self, file: Union[Path, str], postgresql_table: bool = False) -> bool:
+        if postgresql_table:
+            return "postgresql" in READER_MAP
+        else:
+            extension = file.suffix.lower()
+            return extension in READER_MAP
+
+    def get_tables_info(
+        self,
+        crs_in: Optional[CRS],
+        force_crs_in: bool = False,
+        postgresql_conn: str = "",
+    ) -> dict[str, Any]:
+
+        pointcloud_file_portions = []
+        aabb = None
+        total_point_count = 0
+        avg_min = np.array([0.0, 0.0, 0.0])
+
+        # read all input files headers and determine the aabb/spacing
+        extra_fields_dict: dict[str, ExtraFieldsDescription] = {}
+        for table in self.files_tables:
+            reader = READER_MAP[EXTENSION_POSTGRESQL]
+            table_info = reader.get_metadata(table, self.color_scale, postgresql_conn)
+            extra_fields_by_name = {obj.name: obj for obj in table_info["extra_fields"]}
+
+            if self.rgb and not table_info["has_color"]:
+                print(
+                    f"Warning: table ${table} does not have rgb, will default to (0, 0, 0)"
+                )
+
+            # check if we have all the asked dimensions
+            for f in self.extra_fields_to_include:
+                if f in extra_fields_by_name:
+                    # calculate best size
+                    if f in extra_fields_dict:
+                        # find common dtype able to store all the different format we might have for this field
+                        extra_fields_dict[f].dtype = np.promote_types(
+                            extra_fields_dict[f].dtype, extra_fields_by_name[f].dtype
+                        )
+                    else:
+                        extra_fields_dict[f] = extra_fields_by_name[f]
+
+                else:
+                    print(
+                        f"Warning: the table {table} does not have the field {f}, will default to 0 or omitted if no other tables have this field."
+                    )
+
+            pointcloud_file_portions += table_info["portions"]
+            if aabb is None:
+                aabb = table_info["aabb"]
+            else:
+                aabb[0] = np.minimum(aabb[0], table_info["aabb"][0])
+                aabb[1] = np.maximum(aabb[1], table_info["aabb"][1])
+
+            file_crs_in = table_info["crs_in"]
+            if file_crs_in is not None:
+                if crs_in is None:
+                    crs_in = file_crs_in
+                elif crs_in != file_crs_in and not force_crs_in:
+                    raise SrsInMixinException(
+                        "All input files should have the same srs in, currently there are a mix of"
+                        f" {crs_in} and {file_crs_in}"
+                    )
+            total_point_count += table_info["point_count"]
+            avg_min += table_info["avg_min"] / len(self.files_tables)
+
+        # The fact self.files is not empty have been checked before, so this shouldn't happen
+        # but this keeps mypy happy and also serve as "defensive programming"
+        if aabb is None:
+            raise RuntimeError("No aabb could be computed!")
+        # correct aabb, so that we don't have null sized box
+        # we add 10^-5, supposing it's reasonable for most use case
+        make_aabb_valid(aabb)
+        return {
+            "portions": pointcloud_file_portions,
+            "aabb": aabb,
+            "crs_in": crs_in,
+            "point_count": total_point_count,
+            "avg_min": avg_min,
+            # note: we loop to "unwrap" the dict_values objects, which are not pickable
+            "extra_fields": list(extra_fields_dict.values()),
+        }
 
     def get_files_info(
         self,
@@ -208,7 +304,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
         # read all input files headers and determine the aabb/spacing
         extra_fields_dict: dict[str, ExtraFieldsDescription] = {}
-        for file in self.files:
+        for file in self.files_tables:
             extension = file.suffix.lower()
 
             reader = READER_MAP[extension]
@@ -254,7 +350,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                         f" {crs_in} and {file_crs_in}"
                     )
             total_point_count += file_info["point_count"]
-            avg_min += file_info["avg_min"] / len(self.files)
+            avg_min += file_info["avg_min"] / len(self.files_tables)
 
         # The fact self.files is not empty have been checked before, so this shouldn't happen
         # but this keeps mypy happy and also serve as "defensive programming"
@@ -277,13 +373,13 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self, crs_out: Optional[CRS], always_xy: bool = False
     ) -> Optional[Transformer]:
         if crs_out:
-            if self.files_info["crs_in"] is None:
+            if self.files_tables_info["crs_in"] is None:
                 raise SrsInMissingException(
                     "None file has a input srs specified. Should be provided."
                 )
 
             transformer = Transformer.from_crs(
-                self.files_info["crs_in"], crs_out, always_xy=always_xy
+                self.files_tables_info["crs_in"], crs_out, always_xy=always_xy
             )
         else:
             transformer = None
@@ -295,8 +391,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     ) -> tuple[
         npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]
     ]:
-        avg_min: npt.NDArray[np.float64] = self.files_info["avg_min"]
-        aabb: npt.NDArray[np.float64] = self.files_info["aabb"]
+        avg_min: npt.NDArray[np.float64] = self.files_tables_info["avg_min"]
+        aabb: npt.NDArray[np.float64] = self.files_tables_info["aabb"]
 
         rotation_matrix: npt.NDArray[np.float64] = np.identity(4)
         if crs_out is not None and transformer is not None:
@@ -358,8 +454,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
     def print_summary(self) -> None:
         print("Summary:")
-        print(f"  - files to process: {self.files}")
-        print("  - points to process: {}".format(self.files_info["point_count"]))
+        print(f"  - files to process: {self.files_tables}")
+        print("  - points to process: {}".format(self.files_tables_info["point_count"]))
         print(f"  - offset to use: {self.avg_min}")
         print(f"  - root spacing: {self.root_spacing / self.root_scale[0]}")
         print(f"  - root aabb: {self.root_aabb}")
@@ -384,6 +480,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                         self.rotation_matrix[:3, :3].T,
                     ),
                     "portion": portion,
+                    "postgresql_conn": self.postgresql_conn,
                 }
             ),
         ]
@@ -509,10 +606,10 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             self.state.waiting_writing_nodes.clear()
 
     def validate(self) -> None:
-        if self.state.points_in_pnts != self.files_info["point_count"]:
+        if self.state.points_in_pnts != self.files_tables_info["point_count"]:
             raise ValueError(
                 "Invalid point count in the written .pnts"
-                + f"(expected: {self.files_info['point_count']}, was: {self.state.points_in_pnts})"
+                + f"(expected: {self.files_tables_info['point_count']}, was: {self.state.points_in_pnts})"
             )
 
     def get_tileset(self, use_process_pool: bool = True) -> TileSet:
@@ -622,7 +719,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         print(
             "{},{},{},{}".format(
                 self.benchmark,
-                ",".join([f.name for f in self.files]),
+                ",".join([f.name for f in self.files_tables]),
                 self.state.points_in_pnts,
                 round(time.time() - startup, 1),
             )
