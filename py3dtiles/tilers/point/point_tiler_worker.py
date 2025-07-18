@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import lz4.frame as gzip
 
+from py3dtiles.constants import EXTENSION_POSTGRESQL
 from py3dtiles.tilers.base_tiler import TilerWorker
 from py3dtiles.tilers.point.node import DummyNode
 from py3dtiles.utils import READER_MAP
@@ -36,8 +37,10 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
 
     def execute_read_file(self, content: list[bytes]) -> Iterator[Sequence[bytes]]:
         parameters = pickle.loads(content[0])
-
         extension = PurePath(parameters["filename"]).suffix.lower()
+        if not extension:
+            extension = EXTENSION_POSTGRESQL
+
         if extension in READER_MAP:
             reader = READER_MAP[extension]
         else:
@@ -46,15 +49,28 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                 f"the available extensions are: {READER_MAP.keys()}"
             )
 
-        reader_gen = reader.run(
-            parameters["filename"],
-            parameters["offset_scale"],
-            parameters["portion"],
-            self.shared_metadata.transformer,
-            self.shared_metadata.color_scale,
-            self.shared_metadata.write_rgb,
-            self.shared_metadata.extra_fields_to_include,
-        )
+        if extension == EXTENSION_POSTGRESQL:
+            reader_gen = reader.run(
+                parameters["filename"],
+                parameters["offset_scale"],
+                parameters["portion"],
+                self.shared_metadata.transformer,
+                self.shared_metadata.color_scale,
+                self.shared_metadata.write_rgb,
+                self.shared_metadata.extra_fields_to_include,
+                parameters.get("postgresql_conn"),
+            )
+        else:
+            reader_gen = reader.run(
+                parameters["filename"],
+                parameters["offset_scale"],
+                parameters["portion"],
+                self.shared_metadata.transformer,
+                self.shared_metadata.color_scale,
+                self.shared_metadata.write_rgb,
+                self.shared_metadata.extra_fields_to_include,
+            )
+
         for coords, colors, extra_fields in reader_gen:
             yield [
                 PointWorkerMessageType.NEW_TASK.value,

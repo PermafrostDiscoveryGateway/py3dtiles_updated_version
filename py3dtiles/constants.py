@@ -14,3 +14,4 @@ class EXIT_CODES(Enum):
 TOTAL_MEMORY_MB = int(psutil.virtual_memory().total / (1024 * 1024))
 DEFAULT_CACHE_SIZE = int(TOTAL_MEMORY_MB / 10)
 CPU_COUNT = cpu_count()
+EXTENSION_POSTGRESQL = "postgresql"

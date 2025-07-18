@@ -15,6 +15,7 @@ import zmq
 from pyproj import CRS
 
 from py3dtiles.constants import CPU_COUNT, DEFAULT_CACHE_SIZE, EXIT_CODES
+from py3dtiles.database import PostgreSQLClient
 from py3dtiles.exceptions import (
     Py3dtilesException,
     SrsInMissingException,
@@ -27,7 +28,7 @@ from py3dtiles.tilers.base_tiler import Tiler
 from py3dtiles.tilers.base_tiler.message_type import ManagerMessage, WorkerMessageType
 from py3dtiles.tilers.base_tiler.tiler_worker import TilerWorker
 from py3dtiles.tilers.point.point_tiler import PointTiler
-from py3dtiles.utils import mkdir_or_raise, str_to_CRS
+from py3dtiles.utils import is_postgresql_connection_string, mkdir_or_raise, str_to_CRS
 
 # IPC protocol is not supported on Windows
 if os.name == "nt":
@@ -233,7 +234,7 @@ class _ZmqManager:
 
 
 def convert(
-    files: Union[list[Union[str, Path]], str, Path],
+    files_or_conn: Union[list[Union[str, Path]], str, Path],
     outfolder: Union[str, Path] = "./3dtiles",
     overwrite: bool = False,
     jobs: int = CPU_COUNT,
@@ -250,9 +251,9 @@ def convert(
     verbose: int = False,
 ) -> None:
     """
-    Convert the input files into 3dtiles.
+    Convert the input files / pointclouds stored in a PostgreSQL schema into 3dtiles.
 
-    :param files: Filenames to process. The file must use the .las, .laz, .xyz or .ply format.
+    :param files_or_conn: Filenames to process. The file must use the .las, .laz, .xyz or .ply format. Postgresql connection string can also be used to read pointclouds from a database.
     :param outfolder: The folder where the resulting tileset will be written.
     :param overwrite: Overwrite the ouput folder if it already exists.
     :param jobs: The number of parallel jobs to start. Default to the number of cpu.
@@ -270,9 +271,19 @@ def convert(
     :raises SrsInMixinException: if the input files have different CRS
 
     """
+    is_postgresql_conn = is_postgresql_connection_string(files_or_conn[0])
 
-    files = [files] if isinstance(files, (str, Path)) else files
-    paths = [Path(file) for file in files]
+    postgresql_conn = None
+    if is_postgresql_conn:
+        postgresql_conn = files_or_conn[0]
+        with PostgreSQLClient(postgresql_conn) as db:
+            tables = db.list_tables()
+    else:
+        files = (
+            [files_or_conn] if isinstance(files_or_conn, (str, Path)) else files_or_conn
+        )
+        paths = [Path(file) for file in files]
+
     tilers: list[Tiler[Any, Any]] = [
         PointTiler(
             crs_in,
@@ -285,6 +296,7 @@ def convert(
             verbose,
             jobs,
             extra_fields=extra_fields,
+            postgresql_conn=postgresql_conn,
         )
     ]
     converter = Converter(
@@ -299,16 +311,33 @@ def convert(
         benchmark=benchmark,
         use_process_pool=use_process_pool,
         verbose=verbose,
+        postgresql_conn=postgresql_conn if is_postgresql_conn else "",
     )
 
-    try:
-        return converter.convert(paths, Path(outfolder), overwrite=overwrite)
-    except TilerNotFoundException:
-        print("ERROR: support not found for files", files)
-        print(
-            "Please check https://py3dtiles.org/v9.0.0/install.html#file-formats-support"
-        )
-        sys.exit(1)
+    if is_postgresql_conn:
+        try:
+            return converter.convert(
+                tables=tables,
+                out_folder=Path(outfolder),
+                overwrite=overwrite,
+            )
+        except TilerNotFoundException:
+            print("ERROR: support not found for database tables", tables)
+            print(
+                "Please check https://py3dtiles.org/v9.0.0/install.html#file-formats-support"
+            )
+            sys.exit(1)
+    else:
+        try:
+            return converter.convert(
+                files=paths, out_folder=Path(outfolder), overwrite=overwrite
+            )
+        except TilerNotFoundException:
+            print("ERROR: support not found for files", files)
+            print(
+                "Please check https://py3dtiles.org/v9.0.0/install.html#file-formats-support"
+            )
+            sys.exit(1)
 
 
 class Converter:
@@ -341,6 +370,7 @@ class Converter:
         benchmark: Optional[str] = None,
         use_process_pool: bool = True,
         verbose: int = False,
+        postgresql_conn: str = "",
     ) -> None:
         # create folder
 
@@ -351,6 +381,7 @@ class Converter:
         self.verbose = verbose
         self.benchmark = benchmark
         self.use_process_pool = use_process_pool
+        self.postgresql_conn = postgresql_conn
 
     def _assign_file_to_tilers(self, files: list[Path]) -> dict[bytes, list[Path]]:
         files_by_tiler_names: dict[bytes, list[Path]] = {}
@@ -369,16 +400,35 @@ class Converter:
             raise TilerNotFoundException(tiler_not_found_files)
         return files_by_tiler_names
 
+    def _assign_table_to_tilers(self, tables: list[Path]) -> dict[bytes, list[Path]]:
+        files_by_tiler_names: dict[bytes, list[Path]] = {}
+        tiler_not_found_tables: list[Path] = []
+        for table in tables:
+            for tiler in self.tilers:
+                if tiler.supports(table, postgresql_table=True):
+                    if tiler.name not in files_by_tiler_names:
+                        files_by_tiler_names[tiler.name] = []
+                    files_by_tiler_names[tiler.name].append(table)
+                    break
+            else:
+                tiler_not_found_tables.append(table)
+
+        if len(tiler_not_found_tables) > 0:
+            raise TilerNotFoundException(tiler_not_found_tables)
+        return files_by_tiler_names
+
     def convert(
         self,
-        files: Union[Path, list[Path]],
         out_folder: Path,
+        files: Union[Path, list[Path]] = None,
+        tables: list[str] = None,
         overwrite: bool = False,
     ) -> None:
         """
         Convert some files.
 
         :param files: Filenames to process. The file must use the .las, .laz, .xyz or .ply format.
+        :param tables: Tablenames to process.
         :param outfolder: The folder where the resulting tileset will be written.
         :param overwrite: Overwrite the ouput folder if it already exists.
 
@@ -390,9 +440,12 @@ class Converter:
         working_dir = out_folder / "tmp"
         working_dir.mkdir(parents=True)
 
-        paths = [files] if isinstance(files, Path) else files
-
-        paths_by_tiler_name = self._assign_file_to_tilers(paths)
+        if files:
+            paths = [files] if isinstance(files, Path) else files
+            paths_by_tiler_name = self._assign_file_to_tilers(paths)
+        # postgresql
+        elif tables:
+            paths_by_tiler_name = self._assign_table_to_tilers(tables)
 
         worker_tilers: dict[bytes, TilerWorker[Any]] = {}
         for tiler in self.tilers:
@@ -404,11 +457,20 @@ class Converter:
                 raise TilerException("There are tilers with the same attribute name.")
 
             try:
-                tiler.initialize(
-                    paths_by_tiler_name[tiler.name],
-                    working_dir / str(tiler.name),
-                    out_folder,
-                )
+                if files:
+                    tiler.initialize(
+                        paths_by_tiler_name[tiler.name],
+                        working_dir / str(tiler.name),
+                        out_folder,
+                    )
+                # postgresql
+                else:
+                    tiler.initialize(
+                        paths_by_tiler_name[tiler.name],
+                        working_dir / str(tiler.name),
+                        out_folder,
+                        postgresql_conn=self.postgresql_conn,
+                    )
             except Py3dtilesException as e:
                 shutil.rmtree(out_folder)
                 raise e
@@ -538,9 +600,9 @@ def _init_parser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "files",
+        "files_or_conn",
         nargs="+",
-        help="Filenames to process. The file must use the .las, .laz (lastools must be installed), .xyz or .ply format.",
+        help="Filenames to process or postgresql connection string. The file must use the .las, .laz (lastools must be installed), .xyz or .ply format.",
     )
     parser.add_argument(
         "--out",
@@ -607,7 +669,7 @@ def _init_parser(
 def _main(args: argparse.Namespace) -> None:
     try:
         return convert(
-            args.files,
+            args.files_or_conn,
             args.out,
             overwrite=args.overwrite,
             jobs=args.jobs,
