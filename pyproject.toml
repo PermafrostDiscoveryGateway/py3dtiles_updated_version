@@ -55,7 +55,7 @@ version = {attr = "py3dtiles.__version__"}
 postgres = ["psycopg"]
 las = ["laspy>=2.5,<3.0"]
 ply = ["plyfile"]
-
+shom = ["jinja2"]
 dev = [
     "line_profiler",
     "pre-commit",
@@ -85,6 +85,7 @@ pack = [
 
 [project.scripts]
 py3dtiles = "py3dtiles.command_line:main"
+shom = "py3dtiles.shom.command_line:main"
 
 [tool.pytest.ini_options]
 addopts = """

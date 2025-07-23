@@ -1,0 +1,26 @@
+---
+title: Certificat d'innocuité
+subtitle: Accord-cadre 21AC12 - BDC n°2025-0304
+tags: shom
+use_bulletpoints: true
+---
+
+# Identification du CDIn
+
+- Nom de l'industriel: **Oslandia**
+- Date et heure UTC d'analyse: {{ analyse_date }}
+- Identifiant d'analyse: {{ analyse_id }}
+- Statut global: {{ 'PASSED' if global_status_ok else 'FAILED'}}
+
+# Outils et options
+
+
+Antivirus: {{ antivirus_name }} - {{ antivirus_version }}
+
+Base v{{ base_version }}, mis à jour le {{ base_updated_date }}.
+
+{{ antivirus_options }}
+
+# Éléments testés
+
+{{ scan_summary }}
