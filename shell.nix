@@ -1,8 +1,9 @@
 { pkgs ? import <nixpkgs> { }, python }:
 pkgs.mkShell rec {
   name = "py3dtiles: python ${python.version}";
-  buildInputs = [
+  buildInputs = with pkgs; [
     python
+    postgresql.dev
   ];
 
   shellHook = ''

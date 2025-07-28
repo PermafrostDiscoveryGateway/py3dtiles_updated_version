@@ -3,6 +3,7 @@ This module contains all the exceptions that py3dtiles generates. They all deriv
 """
 
 from pathlib import Path
+from typing import Union
 
 
 class Py3dtilesException(Exception):
@@ -24,7 +25,7 @@ class TilerNotFoundException(Py3dtilesException):
     Exception raised when the convert process cannot assign a file or a table to a tiler
     """
 
-    def __init__(self, files_tables: list[Path]):
+    def __init__(self, files_tables: Union[list[Path], list[str]]):
         self.files_tables = files_tables
         message = ", ".join([str(f) for f in self.files_tables])
         super().__init__(

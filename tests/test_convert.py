@@ -870,7 +870,7 @@ def test_convert_export_folder_already_exists(
 
     # now, subsequent conversion will fail
     with raises(
-        FileExistsError, match=f"Folder '{ tmp_dir}' already exists and is not empty."
+        FileExistsError, match=f"Folder '{tmp_dir}' already exists and is not empty."
     ):
         convert(
             fixtures_dir / "simple.xyz",
@@ -893,7 +893,7 @@ def test_convert_export_folder_already_exists(
     tmp_dir.touch()
     with raises(
         FileExistsError,
-        match=f"'{ tmp_dir}' already exists and is not a directory. Not deleting it.",
+        match=f"'{tmp_dir}' already exists and is not a directory. Not deleting it.",
     ):
         convert(
             fixtures_dir / "simple.xyz",
@@ -1033,13 +1033,20 @@ class Tiler1(Tiler[Metadata, Worker]):
     name = b"tiler1"
 
     def initialize(
-        self, files: list[Path], working_dir: Path, out_folder: Path
+        self,
+        files: Union[list[Path], list[str]],
+        working_dir: Path,
+        out_folder: Path,
+        postgresql_conn: str = "",
     ) -> None:
         self.files = files
         self.get_tasks_called = False
 
-    def supports(self, file: Path) -> bool:
-        return file.suffix == ".1"
+    def supports(self, file: Union[Path, str], postgresql_table: bool = False) -> bool:
+        if isinstance(file, Path):
+            return file.suffix == ".1"
+        else:
+            return str(file).endswith(".1")
 
     def get_tasks(self) -> Iterator[tuple[bytes, list[bytes]]]:
         if not self.get_tasks_called:
@@ -1064,13 +1071,20 @@ class Tiler2(Tiler[Metadata, Worker]):
     name = b"tiler2"
 
     def initialize(
-        self, files: list[Path], working_dir: Path, out_folder: Path
+        self,
+        files: Union[list[Path], list[str]],
+        working_dir: Path,
+        out_folder: Path,
+        postgresql_conn: str = "",
     ) -> None:
         self.files = files
         self.get_tasks_called = False
 
-    def supports(self, file: Path) -> bool:
-        return file.suffix == ".2"
+    def supports(self, file: Union[Path, str], postgresql_table: bool = False) -> bool:
+        if isinstance(file, Path):
+            return file.suffix == ".2"
+        else:
+            return str(file).endswith(".2")
 
     def get_tasks(self) -> Iterator[tuple[bytes, list[bytes]]]:
         if not self.get_tasks_called:
@@ -1107,14 +1121,20 @@ def test_convert_custom_tilers(tmp_dir: Path) -> None:
     tiler1 = Tiler1()
     converter = Converter([tiler1])
 
-    converter.convert([Path("files.1")], tmp_dir / "custom_tilers")
+    converter.convert(files=[Path("files.1")], out_folder=tmp_dir / "custom_tilers")
     with raises(TilerNotFoundException):
-        converter.convert([Path("files.2")], tmp_dir / "custom_tilers", overwrite=True)
+        converter.convert(
+            files=[Path("files.2")],
+            out_folder=tmp_dir / "custom_tilers",
+            overwrite=True,
+        )
 
     tiler2 = Tiler2()
     converter = Converter([tiler1, tiler2])
     converter.convert(
-        [Path("files.2"), Path("files.1")], tmp_dir / "custom_tilers", overwrite=True
+        files=[Path("files.2"), Path("files.1")],
+        out_folder=tmp_dir / "custom_tilers",
+        overwrite=True,
     )
 
     assert tiler1.files == [Path("files.1")]

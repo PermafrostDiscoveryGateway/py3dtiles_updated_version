@@ -46,7 +46,7 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
     shared_metadata: _SharedMetadataT
 
     @abstractmethod
-    def supports(self, file: Path, postgresql_table: bool) -> bool:
+    def supports(self, file: Union[Path, str], postgresql_table: bool = False) -> bool:
         """
         This function tells the main process if this tiler supports this file or not.
 

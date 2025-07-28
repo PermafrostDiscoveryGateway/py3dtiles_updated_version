@@ -1,7 +1,10 @@
+from types import TracebackType
+from typing import Any, Optional, Union
 from urllib.parse import parse_qs, urlparse, urlunparse
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.sql import Composed
 
 
 class PostgreSQLClient:
@@ -38,7 +41,7 @@ class PostgreSQLClient:
             FROM pg_catalog.pg_tables
             WHERE schemaname = %s
             ORDER BY tablename
-            -- LIMIT 3;
+            -- LIMIT 1;
         """
         with self.conn.cursor() as cur:
             cur.execute(query, (self.schema,))
@@ -60,7 +63,7 @@ class PostgreSQLClient:
         SELECT Find_SRID(%s, %s, 'geom');
         """
         result = self.execute_query(query, (self.schema, table_name))
-        return result[0]["find_srid"]
+        return int(result[0]["find_srid"])
 
     def get_table_number_points(self, table_name: str) -> int:
         query = psycopg.sql.SQL(
@@ -72,9 +75,9 @@ class PostgreSQLClient:
             psycopg.sql.Identifier(self.schema), psycopg.sql.Identifier(table_name)
         )
         result = self.execute_query(query)
-        return result[0]["total_points"]
+        return int(result[0]["total_points"])
 
-    def get_table_extent(self, table_name: str) -> int:
+    def get_table_extent(self, table_name: str) -> dict[str, float]:
         query = psycopg.sql.SQL(
             """
             SELECT
@@ -96,8 +99,11 @@ class PostgreSQLClient:
         return result[0]
 
     def execute_query(
-        self, query: str, params=None, commit: bool = False
-    ) -> list[dict]:
+        self,
+        query: Union[str, Composed],
+        params: Optional[tuple[Any, ...]] = None,
+        commit: bool = False,
+    ) -> list[dict[str, Any]]:
         with self.conn.cursor() as cur:
             try:
                 cur.execute(query, params)
@@ -110,11 +116,17 @@ class PostgreSQLClient:
                 self.conn.rollback()
                 raise e
 
-    def close(self):
+    def close(self) -> None:
         self.conn.close()
 
-    def __enter__(self):
+    def __enter__(self) -> "PostgreSQLClient":
         return self
 
-    def __exit__(self, _exc_type, _exc_val, _exc_tb):
+    def __exit__(
+        self,
+        _exc_type: Optional[type[BaseException]],
+        _exc_val: Optional[BaseException],
+        _exc_tb: Optional[TracebackType],
+    ) -> None:
         self.close()
+        return None

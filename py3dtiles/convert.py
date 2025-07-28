@@ -271,13 +271,24 @@ def convert(
     :raises SrsInMixinException: if the input files have different CRS
 
     """
-    is_postgresql_conn = is_postgresql_connection_string(files_or_conn[0])
+    if isinstance(files_or_conn, (list, tuple)):
+        first = files_or_conn[0]
+    else:
+        first = files_or_conn
+
+    if isinstance(first, Path):
+        first = str(first)
+
+    is_postgresql_conn = is_postgresql_connection_string(first)
 
     postgresql_conn = None
     if is_postgresql_conn:
-        postgresql_conn = files_or_conn[0]
-        with PostgreSQLClient(postgresql_conn) as db:
-            tables = db.list_tables()
+        if isinstance(files_or_conn, (list, tuple)):
+            postgresql_conn = files_or_conn[0]
+            if isinstance(postgresql_conn, Path):
+                postgresql_conn = str(postgresql_conn)
+            with PostgreSQLClient(postgresql_conn) as db:
+                tables = db.list_tables()
     else:
         files = (
             [files_or_conn] if isinstance(files_or_conn, (str, Path)) else files_or_conn
@@ -296,7 +307,11 @@ def convert(
             verbose,
             jobs,
             extra_fields=extra_fields,
-            postgresql_conn=postgresql_conn,
+            postgresql_conn=(
+                str(postgresql_conn)
+                if isinstance(postgresql_conn, Path)
+                else (postgresql_conn if postgresql_conn is not None else "")
+            ),
         )
     ]
     converter = Converter(
@@ -311,7 +326,11 @@ def convert(
         benchmark=benchmark,
         use_process_pool=use_process_pool,
         verbose=verbose,
-        postgresql_conn=postgresql_conn if is_postgresql_conn else "",
+        postgresql_conn=(
+            str(postgresql_conn)
+            if isinstance(postgresql_conn, Path)
+            else (postgresql_conn if postgresql_conn is not None else "")
+        ),
     )
 
     if is_postgresql_conn:
@@ -400,9 +419,9 @@ class Converter:
             raise TilerNotFoundException(tiler_not_found_files)
         return files_by_tiler_names
 
-    def _assign_table_to_tilers(self, tables: list[Path]) -> dict[bytes, list[Path]]:
-        files_by_tiler_names: dict[bytes, list[Path]] = {}
-        tiler_not_found_tables: list[Path] = []
+    def _assign_table_to_tilers(self, tables: list[str]) -> dict[bytes, list[str]]:
+        files_by_tiler_names: dict[bytes, list[str]] = {}
+        tiler_not_found_tables: list[str] = []
         for table in tables:
             for tiler in self.tilers:
                 if tiler.supports(table, postgresql_table=True):
@@ -420,8 +439,8 @@ class Converter:
     def convert(
         self,
         out_folder: Path,
-        files: Union[Path, list[Path]] = None,
-        tables: list[str] = None,
+        files: Optional[Union[Path, list[Path]]] = None,
+        tables: Optional[list[str]] = None,
         overwrite: bool = False,
     ) -> None:
         """
@@ -440,18 +459,24 @@ class Converter:
         working_dir = out_folder / "tmp"
         working_dir.mkdir(parents=True)
 
+        paths_by_tiler_name = tables_by_tiler_name = {}
         if files:
             paths = [files] if isinstance(files, Path) else files
             paths_by_tiler_name = self._assign_file_to_tilers(paths)
         # postgresql
         elif tables:
-            paths_by_tiler_name = self._assign_table_to_tilers(tables)
+            tables_by_tiler_name = self._assign_table_to_tilers(tables)
 
         worker_tilers: dict[bytes, TilerWorker[Any]] = {}
         for tiler in self.tilers:
             # check if at least one file would use that tiler
-            if tiler.name not in paths_by_tiler_name:
-                continue
+            if files:
+                if tiler.name not in paths_by_tiler_name:
+                    continue
+            # postgresql
+            else:
+                if tiler.name not in tables_by_tiler_name:
+                    continue
 
             if tiler.name in worker_tilers:
                 raise TilerException("There are tilers with the same attribute name.")
@@ -466,7 +491,7 @@ class Converter:
                 # postgresql
                 else:
                     tiler.initialize(
-                        paths_by_tiler_name[tiler.name],
+                        tables_by_tiler_name[tiler.name],
                         working_dir / str(tiler.name),
                         out_folder,
                         postgresql_conn=self.postgresql_conn,
@@ -479,8 +504,13 @@ class Converter:
 
         if self.verbose >= 1:
             for tiler in self.tilers:
-                if tiler.name not in paths_by_tiler_name:
-                    continue
+                if files:
+                    if tiler.name not in paths_by_tiler_name:
+                        continue
+                # postgresql
+                else:
+                    if tiler.name not in tables_by_tiler_name:
+                        continue
                 tiler.print_summary()
 
         self.zmq_manager = _ZmqManager(
@@ -493,8 +523,13 @@ class Converter:
         try:
             tileset_paths = []
             for tiler in self.tilers:
-                if tiler.name not in paths_by_tiler_name:
-                    continue
+                if files:
+                    if tiler.name not in paths_by_tiler_name:
+                        continue
+                # postgresql
+                else:
+                    if tiler.name not in tables_by_tiler_name:
+                        continue
 
                 while True:
                     if (
