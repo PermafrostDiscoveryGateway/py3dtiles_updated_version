@@ -537,7 +537,7 @@ Instead of using the `convert` function, create an instance of the :class:`py3dt
     >>> my_point_tiler = MyPointTiler(verbosity=-1)
     >>> converter = Converter([my_point_tiler])
     >>> # let's check if the tiler is indeed used
-    >>> converter.convert(las_path, Path("3dtiles_output/"), overwrite=True)
+    >>> converter.convert(Path("3dtiles_output/"), las_path, overwrite=True)
     Custom initialization
 
 Writing a custom tiler is an involved operation. Do it only if you wish complete control over how tiles are generated or if you want to support a whole different type of data currently supported by py3dtiles. The :class:`py3dtiles.tilers.base_tiler.Tiler` documentation details what is expected of a custom ``Tiler`` instance.

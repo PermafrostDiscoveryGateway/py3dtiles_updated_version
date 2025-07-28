@@ -15,6 +15,7 @@ from py3dtiles.typing import (
     MetadataReaderType,
     OffsetScaleType,
     PortionItemType,
+    PortionsTypePostgres,
 )
 
 
@@ -37,7 +38,7 @@ def get_metadata(
         )
         chunk_size = 1000000
 
-        pointcloud_file_portions: list[PortionItemType] = []
+        pointcloud_file_portions: PortionsTypePostgres = []
         for start in range(0, point_count, chunk_size):
             end = min(start + chunk_size, point_count)
             pointcloud_file_portions.append((table, (start, end, start)))
@@ -45,7 +46,7 @@ def get_metadata(
         has_color = feature_nb >= 6
 
         # extra fields
-        extra_fields = []
+        extra_fields: list[ExtraFieldsDescription] = []
 
     if aabb is None:
         raise ValueError(f"There is no point in the table {table}")
@@ -123,6 +124,6 @@ def run(
 
             # Pas de gestion de colors, intensity, classification dans cette version
             colors = np.empty((coords.shape[0], 3), dtype=np.uint8)
-            extra_fields = {}
+            extra_fields_data: dict[str, npt.NDArray[Any]] = {}
 
-            yield coords, colors, extra_fields
+            yield coords, colors, extra_fields_data

@@ -104,7 +104,9 @@ class HierarchyClassDictType(TypedDict):
 # Tiler types
 
 PortionItemType = tuple[int, ...]
+PortionItemTypePostgres = tuple[int, int, int]
 PortionsType = list[tuple[Path, PortionItemType]]
+PortionsTypePostgres = list[tuple[str, PortionItemTypePostgres]]
 
 
 @dataclass
@@ -114,9 +116,9 @@ class ExtraFieldsDescription:
 
 
 class MetadataReaderType(TypedDict):
-    portions: PortionsType
+    portions: PortionsType | PortionsTypePostgres
     aabb: npt.NDArray[np.float64]
-    crs_in: CRS | None
+    crs_in: CRS | int | None
     point_count: int
     avg_min: npt.NDArray[np.float64]
     has_color: bool

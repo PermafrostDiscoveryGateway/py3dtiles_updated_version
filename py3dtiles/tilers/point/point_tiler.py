@@ -122,7 +122,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         verbosity: int = 0,
         number_of_jobs: int = CPU_COUNT,
         extra_fields: Optional[list[str]] = None,
-        postgresql_conn: str = None,
+        postgresql_conn: str = "",
     ):
         """
         Constructs a PointTiler
@@ -211,7 +211,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         if postgresql_table:
             return "postgresql" in READER_MAP
         else:
-            extension = file.suffix.lower()
+            if isinstance(file, Path):
+                extension = file.suffix.lower()
             return extension in READER_MAP
 
     def get_tables_info(
@@ -305,7 +306,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         # read all input files headers and determine the aabb/spacing
         extra_fields_dict: dict[str, ExtraFieldsDescription] = {}
         for file in self.files_tables:
-            extension = file.suffix.lower()
+            if isinstance(file, Path):
+                extension = file.suffix.lower()
 
             reader = READER_MAP[extension]
             file_info = reader.get_metadata(file, self.color_scale)
@@ -716,10 +718,14 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         return tileset
 
     def benchmark(self, benchmark_id: str, startup: float) -> None:
+        file_names = []
+        for f in self.files_tables:
+            if isinstance(f, Path):
+                file_names.append(f.name)
         print(
             "{},{},{},{}".format(
                 self.benchmark,
-                ",".join([f.name for f in self.files_tables]),
+                ",".join(file_names),
                 self.state.points_in_pnts,
                 round(time.time() - startup, 1),
             )

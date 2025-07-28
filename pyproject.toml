@@ -52,10 +52,10 @@ include = ["py3dtiles*"]
 version = {attr = "py3dtiles.__version__"}
 
 [project.optional-dependencies]
-postgres = ["psycopg"]
+postgres = ["psycopg[binary]"]
 las = ["laspy>=2.5,<3.0"]
 ply = ["plyfile"]
-shom = ["jinja2"]
+shom = ["jinja2", "psycopg[binary]"]
 dev = [
     "line_profiler",
     "pre-commit",
@@ -65,7 +65,7 @@ dev = [
     "mypy",
     "typing_extensions",
     "types_psutil",
-    "types_psycopg2",
+    "types-Jinja2",
 ]
 
 doc = [
@@ -162,6 +162,7 @@ module = [
     "pygltflib",
     "pyproj",
     "pytest_benchmark.*",
+
 ]
 
 ignore_missing_imports = true
