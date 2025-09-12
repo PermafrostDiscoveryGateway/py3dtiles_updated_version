@@ -3,6 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
+
+from py3dtiles.database import PostgreSQLClient
 from py3dtiles.tileset.content import Pnts
 from py3dtiles.utils import node_name_to_path
 
@@ -35,14 +38,44 @@ def points_to_pnts_file(
     return pnts.body.feature_table.nb_points(), node_path
 
 
+def points_to_pgpointcloud_database(
+    out_postgresql_conn: str, points: Points
+) -> tuple[int, None]:
+    """Insert points into a PostgreSQL database using the pgpointcloud format.
+
+    :param out_postgresql_conn: PostgreSQL connection string
+    :type out_postgresql_conn: str
+    :param points: List of points
+    :type points: Points
+    :return: Number of points and None
+    :rtype: int, None
+    """
+    pnts = Pnts.from_points(points)
+    nb_pnts = pnts.body.feature_table.header.points_length
+
+    with PostgreSQLClient(out_postgresql_conn) as db:
+
+        pk_tethys = points.extra_fields["pk_tethys"][0]
+        coords = (points.positions).astype(np.float32, copy=False)
+        db.insert_points(pk_tethys, coords)
+
+    return nb_pnts, None
+
+
 def node_to_pnts(
     name: bytes,
     node: Node | DummyNode,
     out_folder: Path,
+    out_postgresql_conn: str = "",
 ) -> int:
     points = node.get_points()
 
-    if points is None:
+    if points is None or len(points.positions) == 0:
         return 0
-    point_nb, _ = points_to_pnts_file(out_folder, name, points)
+
+    if "pk_tethys" in points.extra_fields:
+        point_nb, _ = points_to_pgpointcloud_database(out_postgresql_conn, points)
+    else:
+        point_nb, _ = points_to_pnts_file(out_folder, name, points)
+
     return point_nb

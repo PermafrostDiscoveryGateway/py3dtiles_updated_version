@@ -94,7 +94,10 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                 node_data: DummyNodeDictType = pickle.loads(root[name])
                 node = DummyNode(node_data)
                 total += pnts_writer.node_to_pnts(
-                    name, node, self.shared_metadata.out_folder
+                    name,
+                    node,
+                    self.shared_metadata.out_folder,
+                    self.shared_metadata.out_postgresql_conn,
                 )
             yield [
                 PointWorkerMessageType.PNTS_WRITTEN.value,

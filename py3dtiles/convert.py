@@ -9,7 +9,7 @@ import traceback
 from multiprocessing import Process
 from pathlib import Path
 from time import sleep
-from typing import Any, Optional, Union
+from typing import Any, Optional, Union, cast
 
 import zmq
 from pyproj import CRS
@@ -289,6 +289,9 @@ def convert(
                 postgresql_conn = str(postgresql_conn)
             with PostgreSQLClient(postgresql_conn) as db:
                 tables = db.list_tables()
+            if extra_fields is None:
+                extra_fields = []
+            extra_fields.append("pk_tethys")
     else:
         files = (
             [files_or_conn] if isinstance(files_or_conn, (str, Path)) else files_or_conn
@@ -335,11 +338,15 @@ def convert(
 
     if is_postgresql_conn:
         try:
-            return converter.convert(
-                tables=tables,
-                out_folder=Path(outfolder),
-                overwrite=overwrite,
-            )
+            postgresql_conn = cast(str, postgresql_conn)
+            with PostgreSQLClient(postgresql_conn) as db:
+                db.create_table_sonde()
+                converter.convert(
+                    tables=tables,
+                    out_folder=Path(outfolder),
+                    overwrite=overwrite,
+                )
+                db.create_index_table_sonde()
         except TilerNotFoundException:
             print("ERROR: support not found for database tables", tables)
             print(
@@ -563,12 +570,13 @@ class Converter:
                 if self.verbose >= 1:
                     print("Writing 3dtiles")
 
-                tiler_name_str = tiler.name.decode("utf-8")
-                tileset_path = out_folder / f"tileset_{tiler_name_str}.json"
-                tileset_paths.append(tileset_path)
-                tileset = tiler.get_tileset(use_process_pool=self.use_process_pool)
-                with tileset_path.open("w") as f:
-                    f.write(tileset.to_json())
+                if not self.postgresql_conn:
+                    tiler_name_str = tiler.name.decode("utf-8")
+                    tileset_path = out_folder / f"tileset_{tiler_name_str}.json"
+                    tileset_paths.append(tileset_path)
+                    tileset = tiler.get_tileset(use_process_pool=self.use_process_pool)
+                    with tileset_path.open("w") as f:
+                        f.write(tileset.to_json())
 
                 if self.verbose >= 1:
                     print(f"Tiler {tiler.name!r} done")
@@ -576,13 +584,14 @@ class Converter:
                 if self.benchmark:
                     tiler.benchmark(self.benchmark, startup)
 
-            if len(tileset_paths) == 1:
-                # only one tileset, use that
-                tileset_paths[0].rename(out_folder / "tileset.json")
-            else:
-                if self.verbose >= 1:
-                    print("Merging tilesets")
-                merge_from_files(tileset_paths, out_folder / "tileset.json")
+            if not self.postgresql_conn:
+                if len(tileset_paths) == 1:
+                    # only one tileset, use that
+                    tileset_paths[0].rename(out_folder / "tileset.json")
+                else:
+                    if self.verbose >= 1:
+                        print("Merging tilesets")
+                    merge_from_files(tileset_paths, out_folder / "tileset.json")
 
         finally:
             self.zmq_manager.shutdown_all_processes()
