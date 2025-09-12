@@ -2,6 +2,8 @@ from types import TracebackType
 from typing import Any, Optional, Union
 from urllib.parse import parse_qs, urlparse, urlunparse
 
+import numpy as np
+import numpy.typing as npt
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.sql import Composed
@@ -41,11 +43,53 @@ class PostgreSQLClient:
             FROM pg_catalog.pg_tables
             WHERE schemaname = %s
             ORDER BY tablename
-            -- LIMIT 1;
+            LIMIT 1;
         """
         with self.conn.cursor() as cur:
             cur.execute(query, (self.schema,))
             return [row["tablename"] for row in cur.fetchall()]
+
+    def get_table_pk_tethys(self, table_name: str) -> str:
+        query = """
+            SELECT pk_tethys
+            FROM surfac.surfac_decoup
+            WHERE objnam = upper(replace(%s, '_', '-'))
+        """
+        result = self.execute_query(query, (table_name,))
+        return result[0]["pk_tethys"] if result else ""
+
+    def create_table_sonde(self) -> None:
+        query = """
+        DROP TABLE IF EXISTS public.sonde;
+        CREATE TABLE public.sonde (
+            id SERIAL PRIMARY KEY,
+            patch pcpatch(1)
+        );"""
+        self.execute_query(query, commit=True)
+
+    def create_index_table_sonde(self) -> None:
+        query = """
+        CREATE INDEX IF NOT EXISTS sonde_patch_idx ON public.sonde USING gist ((patch::geometry));
+        """
+        self.execute_query(query, commit=True)
+
+    def insert_points(
+        self,
+        pk_tethys: int,
+        coords: npt.NDArray[np.float32],
+        pcid: int = 1,
+    ) -> None:
+        flat_values: list[float] = []
+        for coord in coords:
+            print("coord", coord)
+            x, y, z = coord
+            flat_values.extend([pk_tethys, x, y, z])
+
+        insert_query = f"""
+            INSERT INTO public.sonde (patch)
+            VALUES (PC_MakePatch({pcid}, ARRAY[{",".join(map(str, flat_values))}]));
+        """
+        self.execute_query(insert_query, commit=True)
 
     def get_table_column_count(self, table_name: str) -> int:
         query = """

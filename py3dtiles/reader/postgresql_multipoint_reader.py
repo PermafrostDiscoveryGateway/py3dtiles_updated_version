@@ -46,7 +46,9 @@ def get_metadata(
         has_color = feature_nb >= 6
 
         # extra fields
-        extra_fields: list[ExtraFieldsDescription] = []
+        extra_fields: list[ExtraFieldsDescription] = [
+            ExtraFieldsDescription(name="pk_tethys", dtype=np.dtype(np.uint32))
+        ]
 
     if aabb is None:
         raise ValueError(f"There is no point in the table {table}")
@@ -84,6 +86,7 @@ def run(
         point_start, point_end, seek = portion
         point_count = point_end - point_start
         step = min(point_count, max(point_count // 10, 100_000))
+        pk_tethys = db.get_table_pk_tethys(table)
 
         for local_offset in range(0, point_count, step):
             query = f"""
@@ -108,17 +111,7 @@ def run(
 
             x, y, z = (points[:, c] for c in [0, 1, 2])
 
-            if transformer:
-                x, y, z = transformer.transform(x, y, z)
-
-            x = (x + offset_scale[0][0]) * offset_scale[1][0]
-            y = (y + offset_scale[0][1]) * offset_scale[1][1]
-            z = (z + offset_scale[0][2]) * offset_scale[1][2]
-
             coords = np.vstack((x, y, z)).transpose()
-
-            if offset_scale[2] is not None:
-                coords = np.dot(coords, offset_scale[2])
 
             coords = np.ascontiguousarray(coords.astype(np.float32))
 
@@ -126,4 +119,9 @@ def run(
             colors = np.empty((coords.shape[0], 3), dtype=np.uint8)
             extra_fields_data: dict[str, npt.NDArray[Any]] = {}
 
+            for field in extra_fields:
+                if field.name == "pk_tethys":
+                    data = np.full(len(points), pk_tethys, dtype=np.uint32)
+
+                extra_fields_data[field.name] = data
             yield coords, colors, extra_fields_data
