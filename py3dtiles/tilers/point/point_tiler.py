@@ -531,13 +531,22 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     def send_pnts_to_write(self) -> tuple[bytes, list[bytes]]:
         node_name = self.state.pnts_to_writing.pop()
         data = self.node_store.get(node_name)
+
+        transform = np.linalg.inv(self.rotation_matrix)
+        transform = np.dot(transform, make_scale_matrix(1.0 / self.root_scale[0]))
+        transform = np.dot(make_translation_matrix(self.avg_min), transform)
+        transform_bytes: bytes = pickle.dumps(transform)
+
         if not data:
             raise ValueError(f"{node_name!r} has no data")
 
         self.node_store.remove(node_name)
         self.state.number_of_writing_jobs += 1
 
-        return PointManagerMessage.WRITE_PNTS.value, [node_name, data]
+        return (
+            PointManagerMessage.WRITE_PNTS.value,
+            [node_name, data, transform_bytes],
+        )
 
     def process_message(self, message_type: bytes, result: list[bytes]) -> None:
         if message_type == PointWorkerMessageType.READ.value:

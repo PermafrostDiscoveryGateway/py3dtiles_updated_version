@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import pickle
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy import typing as npt
 
 from py3dtiles.database import PostgreSQLClient
 from py3dtiles.tileset.content import Pnts
@@ -39,7 +41,7 @@ def points_to_pnts_file(
 
 
 def points_to_pgpointcloud_database(
-    out_postgresql_conn: str, points: Points
+    out_postgresql_conn: str, points: npt.NDArray[np.float32], pk_tethys: int
 ) -> tuple[int, None]:
     """Insert points into a PostgreSQL database using the pgpointcloud format.
 
@@ -47,19 +49,16 @@ def points_to_pgpointcloud_database(
     :type out_postgresql_conn: str
     :param points: List of points
     :type points: Points
+    :param pk_tethys: pk_tethys id
+    :type pk_tethys: int
     :return: Number of points and None
     :rtype: int, None
     """
-    pnts = Pnts.from_points(points)
-    nb_pnts = pnts.body.feature_table.header.points_length
-
     with PostgreSQLClient(out_postgresql_conn) as db:
-
-        pk_tethys = points.extra_fields["pk_tethys"][0]
-        coords = (points.positions).astype(np.float32, copy=False)
+        coords = points.astype(np.float32, copy=False)
         db.insert_points(pk_tethys, coords)
 
-    return nb_pnts, None
+    return len(points), None
 
 
 def node_to_pnts(
@@ -67,14 +66,25 @@ def node_to_pnts(
     node: Node | DummyNode,
     out_folder: Path,
     out_postgresql_conn: str = "",
+    transformer: bytes | None = None,
 ) -> int:
     points = node.get_points()
 
     if points is None or len(points.positions) == 0:
         return 0
 
-    if "pk_tethys" in points.extra_fields:
-        point_nb, _ = points_to_pgpointcloud_database(out_postgresql_conn, points)
+    if "pk_tethys" in points.extra_fields and transformer is not None:
+        loaded = pickle.loads(transformer)
+        transformer_array: npt.NDArray[np.float32] = loaded.transpose()
+
+        xyz = points.positions
+        xyzw = np.hstack((xyz, np.ones((xyz.shape[0], 1), dtype=xyz.dtype)))
+        xyz = np.dot(xyzw, transformer_array.astype(xyz.dtype))[:, :3]
+
+        pk_tethys = points.extra_fields["pk_tethys"][0]
+        point_nb, _ = points_to_pgpointcloud_database(
+            out_postgresql_conn, xyz, pk_tethys
+        )
     else:
         point_nb, _ = points_to_pnts_file(out_folder, name, points)
 

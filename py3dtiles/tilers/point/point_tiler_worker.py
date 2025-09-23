@@ -31,7 +31,7 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
         elif command == PointManagerMessage.PROCESS_JOBS.value:
             yield from self.execute_process_jobs(content)
         elif command == PointManagerMessage.WRITE_PNTS.value:
-            yield from self.execute_write_pnts(content[1], content[0])
+            yield from self.execute_write_pnts(content[1], content[0], content[2])
         else:
             raise NotImplementedError(f"Unknown command {command!r}")
 
@@ -84,7 +84,7 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
         yield [PointWorkerMessageType.READ.value]
 
     def execute_write_pnts(
-        self, content: bytes, node_name: bytes
+        self, content: bytes, node_name: bytes, transformer: bytes
     ) -> Iterator[Sequence[bytes]]:
         # we can safely write the .pnts file
         if len(content) > 0:
@@ -98,6 +98,7 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                     node,
                     self.shared_metadata.out_folder,
                     self.shared_metadata.out_postgresql_conn,
+                    transformer,
                 )
             yield [
                 PointWorkerMessageType.PNTS_WRITTEN.value,
