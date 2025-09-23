@@ -42,6 +42,10 @@ class PostgreSQLClient:
             SELECT tablename
             FROM pg_catalog.pg_tables
             WHERE schemaname = %s
+            -- AND tablename = 'e201500800_002'
+            -- AND tablename = 's200906400_001'
+            -- AND tablename = 'e199702500_001'
+            -- AND tablename = 's202200700_002'
             ORDER BY tablename
             LIMIT 1;
         """
@@ -81,7 +85,7 @@ class PostgreSQLClient:
     ) -> None:
         flat_values: list[float] = []
         for coord in coords:
-            print("coord", coord)
+            # print("coord", coord)
             x, y, z = coord
             flat_values.extend([pk_tethys, x, y, z])
 

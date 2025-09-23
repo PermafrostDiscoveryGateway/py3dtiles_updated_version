@@ -111,7 +111,17 @@ def run(
 
             x, y, z = (points[:, c] for c in [0, 1, 2])
 
+            if transformer:
+                x, y, z = transformer.transform(x, y, z)
+
+            x = (x + offset_scale[0][0]) * offset_scale[1][0]
+            y = (y + offset_scale[0][1]) * offset_scale[1][1]
+            z = (z + offset_scale[0][2]) * offset_scale[1][2]
+
             coords = np.vstack((x, y, z)).transpose()
+
+            if offset_scale[2] is not None:
+                coords = np.dot(coords, offset_scale[2])
 
             coords = np.ascontiguousarray(coords.astype(np.float32))
 
