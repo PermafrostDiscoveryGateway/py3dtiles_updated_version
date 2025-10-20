@@ -1,6 +1,7 @@
 stages:
   - 🐍 lint
   - 🤞 test
+  - 🏗️ build
   - 🚀 deploy
 
 variables:
@@ -168,6 +169,26 @@ test-cli:
   rules:
     - !reference [.default_rules, rules]
 
+windows-exe:
+  stage: 🏗️ build
+  tags:
+    - windows
+  before_script:
+    - Import-Module "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
+    - choco install -y python --version=3.10
+    - RefreshEnv
+    - python -m pip install --upgrade pip setuptools wheel pyinstaller
+    - python -m pip install .[dev,shom]
+  script:
+    - pyinstaller -n tethys_tiler py3dtiles/command_line.py
+    # just check if it works
+    - dist/tethys_tiler/tethys_tiler.exe --help
+  artifacts:
+    paths:
+      - dist/tethys_tiler
+  rules:
+    - !reference [.default_rules, rules]
+
 generate_certificat_innocuite:
   stage: 🚀 deploy
   image: python:3.9-slim
@@ -186,24 +207,3 @@ generate_certificat_innocuite:
       - innocuite.md
   rules:
     - !reference [.default_rules, rules]
-
-windows-exe:
-  stage: 🚀 deploy
-  tags:
-    - windows
-  before_script:
-    - Import-Module "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
-    - choco install -y python --version=3.10
-    - RefreshEnv
-    - python -m pip install --upgrade pip setuptools wheel pyinstaller
-    - python -m pip install .[dev,shom]
-  script:
-    - pyinstaller -n tethys_tiler py3dtiles/command_line.py
-    # just check if it works
-    - dist/tethys_tiler/tethys_tiler.exe --help
-  artifacts:
-    paths:
-      - dist/tethys_tiler
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      when: always
