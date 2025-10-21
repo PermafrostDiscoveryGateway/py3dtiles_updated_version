@@ -66,6 +66,7 @@ dev = [
     "typing_extensions",
     "types_psutil",
     "types-Jinja2",
+
 ]
 
 doc = [
@@ -81,6 +82,7 @@ pack = [
     "build",
     "twine",
     "wheel",
+    "pyinstaller",
 ]
 
 [project.scripts]

@@ -87,13 +87,7 @@ def main() -> None:
             "clamscan",
             "-r",
             "--infected",
-            "--exclude-dir",
-            ".venv*",
-            "--exclude-dir",
-            "docs",
-            "--exclude-dir",
-            "public",
-            ".",
+            "dist",
         ]
     ).decode("UTF-8")
 
