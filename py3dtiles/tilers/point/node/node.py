@@ -185,34 +185,20 @@ class Node:
 
             return
 
-        # grid based insertion
-        (
-            remainder_xyz,
-            remainder_rgb,
-            remainder_extra_fields,
-            needs_balance,
-        ) = self.grid.insert(
-            self.aabb[0],
-            self.inv_aabb_size,
-            points.positions,
-            points.colors,
-            points.extra_fields,
-        )
-
-        if needs_balance:
-            self.grid.balance(self.aabb_size, self.aabb[0], self.inv_aabb_size)
-            self.dirty = True
-
-        self.dirty = self.dirty or (len(remainder_xyz) != len(points.positions))
-
-        if len(remainder_xyz) > 0:
-            self.pending_points.append(
-                Points(
-                    positions=remainder_xyz,
-                    colors=remainder_rgb,
-                    extra_fields=remainder_extra_fields,
-                )
-            )
+        # Spécifique shom: on ne veut pas de points dans les noeuds
+        # intermédiaires car on utilise py3dtiles uniquement pour ses capacités
+        # de tuilage. Dès qu'on a des enfants, on veut donc les "pousser" dans
+        # les noeuds enfants.
+        # Note: juste au dessus, on met des points dans self.points, mais
+        # lorsqu'on créé les enfants (appel de self._split juste au dessus), on
+        # prend tout ces points et on les réinsère. On repasse donc dans  cette
+        # méthode et on arrive dans cette branche.'
+        self.pending_points.append(points)
+        grid_points = self.grid.get_points()
+        if grid_points is not None:
+            self.pending_points.append(grid_points)
+        self.dirty = True
+        return
 
     def needs_balance(self) -> bool:
         if self.children is not None:
