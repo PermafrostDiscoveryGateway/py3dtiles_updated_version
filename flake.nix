@@ -1,46 +1,95 @@
 {
-  description = "py3dtiles' flake";
-
+  description = "A demo of sqlite-web and multiple postgres services";
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
-    flakeUtils = {
-      type = "github";
-      owner = "numtide";
-      repo = "flake-utils";
-      ref = "v1.0.0";
-    };
+    nixpkgs.url = "github:autra/nixpkgs/postgresql_pgpointcloud";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    systems.url = "github:nix-systems/default";
+    process-compose-flake.url = "github:Platonic-Systems/process-compose-flake";
+    services-flake.url = "github:juspay/services-flake";
   };
+  outputs = inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = import inputs.systems;
+      imports = [
+        inputs.process-compose-flake.flakeModule
+      ];
+      perSystem =
+        let
+          dbName = "tethys";
+          port = 15436;
+          socketDir = "/tmp";
+        in
+        { self', pkgs, config, lib, ... }: {
+          # `process-compose.foo` will add a flake package output called "foo".
+          # Therefore, this will add a default package that you can build using
+          # `nix build` and run using `nix run`.
+          process-compose."default" = { config, ... }:
+            {
+              imports = [
+                inputs.services-flake.processComposeModules.default
+                ./nix/pg_tileserv_service.nix
+              ];
 
-  outputs = { self, nixpkgs, flakeUtils }:
-    flakeUtils.lib.eachDefaultSystem (
-      system:
-      let
-        pkgs = nixpkgs.legacyPackages.${system};
-        supportedMinorVersions = [ "9" "10" "11" "12" "13" ];
-        defaultMinorVersion = "10";
-      in
-      rec {
-        # generate one devshells per supported python version
-        devShells =
-          # map a [{ name = name1; value = value1;} { name = name2; value = value2; } ...] to an object of the form
-          # { name1 = value1; name2 = value2; ... }
-          pkgs.lib.listToAttrs
-            # map the list of minor versions to a list of [{ name: "python3<minor>", value: <shell instance>}]
-            (map
-              # function that takes a minor version and returns:
-              # { name: "python3<minor version>"; value = <the shell instance>; }
-              (pythonVersion:
-                let
-                  # create the shell instance for the specific version
-                  shell = import ./shell.nix { pkgs = pkgs; python = pkgs."python3${pythonVersion}"; };
-                in
-                {
-                  name = "python3${pythonVersion}";
-                  value = shell;
-                })
-              # all the supported minor versions
-              supportedMinorVersions) // { default = devShells."python3${defaultMinorVersion}"; }
-        ;
-      }
-    );
+              services.postgres."pg1" = {
+                package = pkgs.postgresql;
+                enable = true;
+                extensions = (ps: with ps; [
+                  postgis
+                  pointcloud
+                ]);
+                port = port;
+                socketDir = socketDir;
+                initialDatabases = [
+                  {
+                    name = dbName;
+                    schemas = [ sql/init_tethys.sql ];
+                  }
+                ];
+              };
+              # rely on PG* env var
+              services.pg_tileserv = {
+                enable = true;
+              };
+            };
+
+          devShells.default = pkgs.mkShell {
+            name = "shom_tiler";
+            # I wish I could do this, but currently not supported
+            # see possibly https://github.com/juspay/services-flake/issues/366
+            # inputsFrom = [
+            #   config.process-compose."default".services.outputs.devShell
+            # ];
+            buildInputs = with pkgs; [ python310 pg_tileserv postgresql ];
+            env = {
+              PGPORT = port;
+              PGDATABASE = dbName;
+              PGHOST = socketDir;
+            };
+            shellHook = ''
+              set -h #remove "bash: hash: hashing disabled" warning !
+              # https://nixos.org/manual/nixpkgs/stable/#python-setup.py-bdist_wheel-cannot-create-.whl
+              SOURCE_DATE_EPOCH=$(date +%s)
+              # Let's allow compiling stuff
+              export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [ zlib stdenv.cc.cc ])}":LD_LIBRARY_PATH;
+
+              export VENVPATH=.venv
+
+              if ! [ -d $VENVPATH ]; then
+                python -m venv $VENVPATH
+              fi
+
+              source $VENVPATH/bin/activate
+
+              export TMPDIR=/tmp/pipcache
+
+              if [ ! -x $VENVPATH/bin/py3dtiles ] > /dev/null 2>&1; then
+                python -m pip install --cache-dir=$TMPDIR --upgrade pip
+                python -m pip install --cache-dir="$TMPDIR" -e .\[postgres,las,ply,dev,doc,pack\]
+                # keep this line after so that ipython deps doesn't conflict with other deps
+                python -m pip install ipython debugpy
+              fi
+            '';
+          };
+        };
+    };
 }
