@@ -166,6 +166,7 @@ class Node:
         self,
         scale: float,
         points: Points,
+        *,
         make_empty_node: bool = False,
     ) -> None:
         if make_empty_node:

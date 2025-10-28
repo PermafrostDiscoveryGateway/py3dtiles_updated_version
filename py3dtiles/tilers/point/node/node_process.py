@@ -29,6 +29,7 @@ class NodeProcess:
     def _flush(
         self,
         node: Node,
+        *,
         max_depth: int = 1,
         force_forward: bool = False,
         depth: int = 0,
@@ -48,9 +49,9 @@ class NodeProcess:
             for child_name in children:
                 yield from self._flush(
                     self.node_catalog.get_node(child_name),
-                    max_depth,
-                    force_forward,
-                    depth + 1,
+                    max_depth=max_depth,
+                    force_forward=force_forward,
+                    depth=depth + 1,
                 )
 
     def _balance(self, node: Node, max_depth: int = 1, depth: int = 0) -> None:
@@ -129,7 +130,7 @@ class NodeProcess:
                     colors=data["rgb"],
                     extra_fields=data["extra_fields"],
                 ),
-                halt_at_depth == 0,
+                make_empty_node=halt_at_depth == 0,
             )
 
             self.total_point_count += point_count
@@ -144,8 +145,8 @@ class NodeProcess:
             # (_flush is recursive)
             for flush_name, flush_data, flush_point_count in self._flush(
                 node,
-                halt_at_depth - 1,
-                index == len(self.tasks) - 1,
+                max_depth=halt_at_depth - 1,
+                force_forward=index == len(self.tasks) - 1,
             ):
                 self.total_point_count -= flush_point_count
                 yield flush_name, flush_data, flush_point_count
