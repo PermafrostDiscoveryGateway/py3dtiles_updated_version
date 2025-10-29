@@ -47,7 +47,6 @@ class PostgreSQLClient:
             -- AND tablename = 'e199702500_001'
             -- AND tablename = 's202200700_002'
             ORDER BY tablename
-            LIMIT 1;
         """
         with self.conn.cursor() as cur:
             cur.execute(query, (self.schema,))
