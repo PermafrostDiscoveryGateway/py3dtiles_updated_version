@@ -118,10 +118,8 @@ def compute_spacing(aabb: npt.NDArray[np.floating[_T]]) -> float:
 def aabb_size_to_subdivision_type(
     size: npt.NDArray[np.floating[_T]],
 ) -> SubdivisionType:
-    if size[2] / min(size[0], size[1]) < 0.5:
-        return SubdivisionType.QUADTREE
-    else:
-        return SubdivisionType.OCTREE
+    # pour le shom, on ne fait  que du quadtree
+    return SubdivisionType.QUADTREE
 
 
 def split_aabb(
