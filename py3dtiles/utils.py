@@ -10,7 +10,6 @@ import numpy as np
 import numpy.typing as npt
 from pyproj import CRS
 
-from py3dtiles.constants import EXTENSION_POSTGRESQL
 from py3dtiles.reader import postgresql_multipoint_reader, xyz_reader
 
 if TYPE_CHECKING:
@@ -192,7 +191,3 @@ def mkdir_or_raise(folder: Path, overwrite: bool = False) -> None:
             )
     else:
         folder.mkdir()
-
-
-def is_postgresql_connection_string(value: str) -> bool:
-    return isinstance(value, str) and value.startswith(f"{EXTENSION_POSTGRESQL}://")

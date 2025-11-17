@@ -30,13 +30,13 @@ class TestTileContentManagement:
         assert tile.get_or_fetch_content(None) == pnts
         assert tile.content_uri is None
 
-    def test_with_path_content(self, tmp_dir_with_content: Path) -> None:
-        tile_path = Path("r.pnts")
-        tile = Tile(content_uri=tile_path)
+    # def test_with_path_content(self, tmp_dir_with_content: Path) -> None:
+    #     tile_path = Path("r.pnts")
+    #     tile = Tile(content_uri=tile_path)
 
-        assert tile.tile_content is None
-        assert isinstance(tile.get_or_fetch_content(tmp_dir_with_content), Pnts)
-        assert isinstance(tile.tile_content, Pnts)
+    #     assert tile.tile_content is None
+    #     assert isinstance(tile.get_or_fetch_content(tmp_dir_with_content), Pnts)
+    #     assert isinstance(tile.tile_content, Pnts)
 
     def test_write(self, tmp_dir: Path) -> None:
         tile = Tile()

@@ -41,12 +41,20 @@ def points_to_pnts_file(
 
 
 def points_to_pgpointcloud_database(
-    out_postgresql_conn: str, points: npt.NDArray[np.float32], pk_tethys: int
+    output_conn: str,
+    output_schema: str,
+    output_table: str,
+    points: npt.NDArray[np.float32],
+    pk_tethys: int,
 ) -> tuple[int, None]:
     """Insert points into a PostgreSQL database using the pgpointcloud format.
 
-    :param out_postgresql_conn: PostgreSQL connection string
-    :type out_postgresql_conn: str
+    :param output_conn: PostgreSQL connection string
+    :type output_conn: str
+    :param output_schema: Output schema containing table with points in pg_pointcloud format
+    :type output_schema: str
+    :param output_table: Output table containing points in pg_pointcloud format
+    :type output_table: str
     :param points: List of points
     :type points: Points
     :param pk_tethys: pk_tethys id
@@ -54,9 +62,14 @@ def points_to_pgpointcloud_database(
     :return: Number of points and None
     :rtype: int, None
     """
-    with PostgreSQLClient(out_postgresql_conn) as db:
+    with PostgreSQLClient(output_conn) as db:
         coords = points.astype(np.float32, copy=False)
-        db.insert_points(pk_tethys, coords)
+        db.insert_points(
+            schema_name=output_schema,
+            table_name=output_table,
+            pk_tethys=pk_tethys,
+            coords=coords,
+        )
 
     return len(points), None
 
@@ -65,7 +78,9 @@ def node_to_pnts(
     name: bytes,
     node: Node | DummyNode,
     out_folder: Path,
-    out_postgresql_conn: str = "",
+    output_conn: str = "",
+    output_schema: str = "",
+    output_table: str = "",
     transformer: bytes | None = None,
 ) -> int:
     points = node.get_points()
@@ -83,7 +98,11 @@ def node_to_pnts(
 
         pk_tethys = points.extra_fields["pk_tethys"][0]
         point_nb, _ = points_to_pgpointcloud_database(
-            out_postgresql_conn, xyz, pk_tethys
+            output_conn=output_conn,
+            output_schema=output_schema,
+            output_table=output_table,
+            points=xyz,
+            pk_tethys=pk_tethys,
         )
     else:
         point_nb, _ = points_to_pnts_file(out_folder, name, points)

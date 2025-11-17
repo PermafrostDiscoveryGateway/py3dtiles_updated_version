@@ -62,6 +62,7 @@ dev = [
     "pytest",
     "pytest-benchmark",
     "pytest-cov",
+    "pytest-dotenv",
     "mypy",
     "typing_extensions",
     "types_psutil",
@@ -86,7 +87,7 @@ pack = [
 ]
 
 [project.scripts]
-py3dtiles = "py3dtiles.command_line:main"
+tethys_tiler = "py3dtiles.command_line:main"
 shom = "py3dtiles.shom.command_line:main"
 
 [tool.pytest.ini_options]
@@ -97,6 +98,9 @@ addopts = """
     --cov-report=xml
     --cov-report=html
 """
+env_files = [
+    "tests/.test.env",
+]
 
 testpaths = "tests doc"
 markers = [

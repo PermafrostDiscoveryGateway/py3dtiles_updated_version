@@ -20,16 +20,19 @@ from py3dtiles.typing import (
 
 
 def get_metadata(
-    table: str, color_scale: Optional[float] = None, postgresql_conn: str = ""
+    schema: str,
+    table: str,
+    color_scale: Optional[float] = None,
+    postgresql_conn: str = "",
 ) -> MetadataReaderType:
     aabb = None
     point_count = 0
 
     with PostgreSQLClient(postgresql_conn) as db:
-        feature_nb = db.get_table_column_count(table)
-        srid = db.get_table_srid(table)
-        point_count = db.get_table_number_points(table)
-        extent = db.get_table_extent(table)
+        feature_nb = db.get_table_column_count(schema_name=schema, table_name=table)
+        srid = db.get_table_srid(schema_name=schema, table_name=table)
+        point_count = db.get_table_number_points(schema_name=schema, table_name=table)
+        extent = db.get_table_extent(schema_name=schema, table_name=table)
         aabb = np.array(
             [
                 [extent["xmin"], extent["ymin"], extent["zmin"]],
@@ -72,7 +75,11 @@ def run(
     color_scale: Optional[float],
     with_rgb: bool,
     extra_fields: list[ExtraFieldsDescription],
-    postgresql_conn: str,
+    input_conn: str,
+    input_schema: str,
+    output_conn: str,
+    output_schema: str,
+    output_table: str,
 ) -> Iterator[
     tuple[
         npt.NDArray[np.float32],
@@ -80,9 +87,7 @@ def run(
         dict[str, npt.NDArray[Any]],
     ],
 ]:
-    with PostgreSQLClient(postgresql_conn) as db:
-        schema = db.schema
-
+    with PostgreSQLClient(input_conn) as db:
         point_start, point_end, seek = portion
         point_count = point_end - point_start
         step = min(point_count, max(point_count // 10, 100_000))
@@ -94,7 +99,7 @@ def run(
                     ST_X((ST_Dump(geom)).geom) AS x,
                     ST_Y((ST_Dump(geom)).geom) AS y,
                     ST_Z((ST_Dump(geom)).geom) AS z
-                FROM {schema}.{table}
+                FROM {input_schema}.{table}
                 OFFSET %s LIMIT %s
             """
             rows = db.execute_query(query, (seek + local_offset, step))

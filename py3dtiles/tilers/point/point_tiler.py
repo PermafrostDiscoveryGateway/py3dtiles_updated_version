@@ -108,7 +108,11 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     transformer: Optional[Transformer]
     number_of_jobs: int
     shared_metadata: PointSharedMetadata
-    postgresql_conn: str
+    input_conn: str
+    input_schema: str
+    output_conn: str
+    output_schema: str
+    output_table: str
 
     def __init__(
         self,
@@ -122,7 +126,11 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         verbosity: int = 0,
         number_of_jobs: int = CPU_COUNT,
         extra_fields: Optional[list[str]] = None,
-        postgresql_conn: str = "",
+        input_conn: str = "",
+        input_schema: str = "",
+        output_conn: str = "",
+        output_schema: str = "",
+        output_table: str = "",
     ):
         """
         Constructs a PointTiler
@@ -144,7 +152,11 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self.verbosity = verbosity
         self.number_of_jobs = number_of_jobs
 
-        self.postgresql_conn = postgresql_conn
+        self.input_conn = input_conn
+        self.input_schema = input_schema
+        self.output_conn = output_conn
+        self.output_schema = output_schema
+        self.output_table = output_table
 
     def get_worker(self) -> PointTilerWorker:
         return PointTilerWorker(self.shared_metadata)
@@ -163,15 +175,27 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         files_tables: Union[list[Path], list[str]],
         working_dir: Path,
         out_folder: Path,
-        postgresql_conn: str = "",
+        input_conn: str = "",
+        input_schema: str = "",
+        output_conn: str = "",
+        output_schema: str = "",
+        output_table: str = "",
     ) -> None:
         self.files_tables = files_tables
         self.out_folder = out_folder
-        self.postgresql_conn = postgresql_conn
 
-        if postgresql_conn:
+        self.input_conn = input_conn
+        self.input_schema = input_schema
+        self.output_conn = output_conn
+        self.output_schema = output_schema
+        self.output_table = output_table
+
+        if input_conn or output_conn:
             self.files_tables_info = self.get_tables_info(
-                self.crs_in, self.force_crs_in, self.postgresql_conn
+                crs_in=self.crs_in,
+                force_crs_in=self.force_crs_in,
+                input_conn=self.input_conn,
+                input_schema=self.input_schema,
             )
         else:
             self.files_tables_info = self.get_files_info(self.crs_in, self.force_crs_in)
@@ -205,7 +229,11 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             self.color_scale,
             self.files_tables_info["extra_fields"],
             self.verbosity,
-            self.postgresql_conn,
+            self.input_conn,
+            self.input_schema,
+            self.output_conn,
+            self.output_schema,
+            self.output_table,
         )
 
     def supports(self, file: Union[Path, str], postgresql_table: bool = False) -> bool:
@@ -220,7 +248,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self,
         crs_in: Optional[CRS],
         force_crs_in: bool = False,
-        postgresql_conn: str = "",
+        input_conn: str = "",
+        input_schema: str = "",
     ) -> dict[str, Any]:
 
         pointcloud_file_portions = []
@@ -232,7 +261,12 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         extra_fields_dict: dict[str, ExtraFieldsDescription] = {}
         for table in self.files_tables:
             reader = READER_MAP[EXTENSION_POSTGRESQL]
-            table_info = reader.get_metadata(table, self.color_scale, postgresql_conn)
+            table_info = reader.get_metadata(
+                schema=input_schema,
+                table=table,
+                color_scale=self.color_scale,
+                postgresql_conn=input_conn,
+            )
             extra_fields_by_name = {obj.name: obj for obj in table_info["extra_fields"]}
 
             if self.rgb and not table_info["has_color"]:
@@ -483,7 +517,11 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                         self.rotation_matrix[:3, :3].T,
                     ),
                     "portion": portion,
-                    "postgresql_conn": self.postgresql_conn,
+                    "input_conn": self.input_conn,
+                    "input_schema": self.input_schema,
+                    "output_conn": self.output_conn,
+                    "output_schema": self.output_schema,
+                    "output_table": self.output_table,
                 }
             ),
         ]
@@ -687,7 +725,12 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                 )
 
         pnts_writer.node_to_pnts(
-            b"", root_node, self.out_folder, self.shared_metadata.out_postgresql_conn
+            name=b"",
+            node=root_node,
+            out_folder=self.out_folder,
+            output_conn=self.shared_metadata.output_conn,
+            output_schema=self.shared_metadata.output_schema,
+            output_table=self.shared_metadata.output_table,
         )
 
         if use_process_pool:
@@ -695,7 +738,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         else:
             pool_executor = None
 
-        if not self.shared_metadata.out_postgresql_conn:
+        if not self.shared_metadata.output_conn:
             root_tile = Node.create_child_node_from_parent(
                 b"",
                 self.root_aabb,
