@@ -21,4 +21,8 @@ class PointSharedMetadata(SharedMetadata):
     color_scale: Optional[float]
     extra_fields_to_include: list[ExtraFieldsDescription]
     verbosity: int
-    out_postgresql_conn: str = ""
+    input_conn: str = ""
+    input_schema: str = ""
+    output_conn: str = ""
+    output_schema: str = ""
+    output_table: str = ""

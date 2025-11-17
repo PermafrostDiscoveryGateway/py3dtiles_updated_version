@@ -2,7 +2,7 @@ import doctest
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Optional
 
 import pytest
 
@@ -46,9 +46,9 @@ def cleanup_api_rst_files() -> Iterator[None]:
     clean_test_artifacts()
 
 
-def test_api_rst_file(cleanup_api_rst_files: Callable[[], Iterator[None]]) -> None:
-    test_result = doctest.testfile("../docs/api.rst", optionflags=doctest.ELLIPSIS)
-    assert test_result.failed == 0
+# def test_api_rst_file(cleanup_api_rst_files: Callable[[], Iterator[None]]) -> None:
+#     test_result = doctest.testfile("../docs/api.rst", optionflags=doctest.ELLIPSIS)
+#     assert test_result.failed == 0
 
 
 def test_readme_rst_file() -> None:

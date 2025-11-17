@@ -9,7 +9,7 @@ import traceback
 from multiprocessing import Process
 from pathlib import Path
 from time import sleep
-from typing import Any, Optional, Union, cast
+from typing import Any, Optional, Union
 
 import zmq
 from pyproj import CRS
@@ -28,7 +28,7 @@ from py3dtiles.tilers.base_tiler import Tiler
 from py3dtiles.tilers.base_tiler.message_type import ManagerMessage, WorkerMessageType
 from py3dtiles.tilers.base_tiler.tiler_worker import TilerWorker
 from py3dtiles.tilers.point.point_tiler import PointTiler
-from py3dtiles.utils import is_postgresql_connection_string, mkdir_or_raise, str_to_CRS
+from py3dtiles.utils import mkdir_or_raise, str_to_CRS
 
 # IPC protocol is not supported on Windows
 if os.name == "nt":
@@ -234,7 +234,11 @@ class _ZmqManager:
 
 
 def convert(
-    files_or_conn: Union[list[Union[str, Path]], str, Path],
+    input_conn: str,
+    input_schema: str,
+    output_conn: str,
+    output_schema: str,
+    output_table: str,
     outfolder: Union[str, Path] = "./3dtiles",
     overwrite: bool = False,
     jobs: int = CPU_COUNT,
@@ -251,8 +255,13 @@ def convert(
     verbose: int = False,
 ) -> None:
     """
-    Convert the input files / pointclouds stored in a PostgreSQL schema into 3dtiles.
+    Convert the input pointclouds stored in a PostgreSQL schema into 3dtiles which will be imported in pg_pointcloud format.
 
+    :param input_conn: Input postgresql connection string
+    :param input_schema: Input schema containing multipoint tables
+    :param output_conn: Output postgresql connection string
+    :param output_schema: Output schema containing tables with points in pg_pointcloud format.
+    :param output_table: Output table containing points in pg_pointcloud format.
     :param files_or_conn: Filenames to process. The file must use the .las, .laz, .xyz or .ply format. Postgresql connection string can also be used to read pointclouds from a database.
     :param outfolder: The folder where the resulting tileset will be written.
     :param overwrite: Overwrite the ouput folder if it already exists.
@@ -271,32 +280,23 @@ def convert(
     :raises SrsInMixinException: if the input files have different CRS
 
     """
-    if isinstance(files_or_conn, (list, tuple)):
-        first = files_or_conn[0]
+
+    postgresql_conversion = True
+
+    if postgresql_conversion:
+        with PostgreSQLClient(input_conn) as db:
+            tables = db.list_tables(schema_name=input_schema)
+        if extra_fields is None:
+            extra_fields = []
+        extra_fields.append("pk_tethys")
     else:
-        first = files_or_conn
-
-    if isinstance(first, Path):
-        first = str(first)
-
-    is_postgresql_conn = is_postgresql_connection_string(first)
-
-    postgresql_conn = None
-    if is_postgresql_conn:
-        if isinstance(files_or_conn, (list, tuple)):
-            postgresql_conn = files_or_conn[0]
-            if isinstance(postgresql_conn, Path):
-                postgresql_conn = str(postgresql_conn)
-            with PostgreSQLClient(postgresql_conn) as db:
-                tables = db.list_tables()
-            if extra_fields is None:
-                extra_fields = []
-            extra_fields.append("pk_tethys")
-    else:
+        files_or_conn = None
         files = (
             [files_or_conn] if isinstance(files_or_conn, (str, Path)) else files_or_conn
         )
-        paths = [Path(file) for file in files]
+        paths: list[Path] = []
+        if files:
+            paths = [Path(file) for file in files]
 
     tilers: list[Tiler[Any, Any]] = [
         PointTiler(
@@ -310,11 +310,11 @@ def convert(
             verbose,
             jobs,
             extra_fields=extra_fields,
-            postgresql_conn=(
-                str(postgresql_conn)
-                if isinstance(postgresql_conn, Path)
-                else (postgresql_conn if postgresql_conn is not None else "")
-            ),
+            input_conn=input_conn,
+            input_schema=input_schema,
+            output_conn=output_conn,
+            output_schema=output_schema,
+            output_table=output_table,
         )
     ]
     converter = Converter(
@@ -329,24 +329,29 @@ def convert(
         benchmark=benchmark,
         use_process_pool=use_process_pool,
         verbose=verbose,
-        postgresql_conn=(
-            str(postgresql_conn)
-            if isinstance(postgresql_conn, Path)
-            else (postgresql_conn if postgresql_conn is not None else "")
-        ),
+        input_conn=input_conn,
+        input_schema=input_schema,
+        output_conn=output_conn,
+        output_schema=output_schema,
+        output_table=output_table,
     )
 
-    if is_postgresql_conn:
+    if postgresql_conversion:
         try:
-            postgresql_conn = cast(str, postgresql_conn)
-            with PostgreSQLClient(postgresql_conn) as db:
-                db.create_table_sonde()
+            with PostgreSQLClient(output_conn) as db:
+                # drop / create output table sonde
+                if overwrite:
+                    db.create_output_table_sonde(
+                        schema_name=output_schema, table_name=output_table
+                    )
                 converter.convert(
                     tables=tables,
                     out_folder=Path(outfolder),
                     overwrite=overwrite,
                 )
-                db.create_index_table_sonde()
+                db.create_index_output_table_sonde(
+                    schema_name=output_schema, table_name=output_table
+                )
         except TilerNotFoundException:
             print("ERROR: support not found for database tables", tables)
             print(
@@ -396,7 +401,11 @@ class Converter:
         benchmark: Optional[str] = None,
         use_process_pool: bool = True,
         verbose: int = False,
-        postgresql_conn: str = "",
+        input_conn: str = "",
+        input_schema: str = "",
+        output_conn: str = "",
+        output_schema: str = "",
+        output_table: str = "",
     ) -> None:
         # create folder
 
@@ -407,7 +416,11 @@ class Converter:
         self.verbose = verbose
         self.benchmark = benchmark
         self.use_process_pool = use_process_pool
-        self.postgresql_conn = postgresql_conn
+        self.input_conn = input_conn
+        self.input_schema = input_schema
+        self.output_conn = output_conn
+        self.output_schema = output_schema
+        self.output_table = output_table
 
     def _assign_file_to_tilers(self, files: list[Path]) -> dict[bytes, list[Path]]:
         files_by_tiler_names: dict[bytes, list[Path]] = {}
@@ -456,13 +469,13 @@ class Converter:
         :param files: Filenames to process. The file must use the .las, .laz, .xyz or .ply format.
         :param tables: Tablenames to process.
         :param outfolder: The folder where the resulting tileset will be written.
-        :param overwrite: Overwrite the ouput folder if it already exists.
+        :param overwrite: Overwrite the output folder if it already exists.
 
         :raises SrsInMissingException: if py3dtiles couldn't find srs informations in input files and srs_in is not specified
         :raises SrsInMixinException: if the input files have different CRS
 
         """
-        mkdir_or_raise(out_folder, overwrite=overwrite)
+        mkdir_or_raise(out_folder, overwrite=True)
         working_dir = out_folder / "tmp"
         working_dir.mkdir(parents=True)
 
@@ -501,7 +514,11 @@ class Converter:
                         tables_by_tiler_name[tiler.name],
                         working_dir / str(tiler.name),
                         out_folder,
-                        postgresql_conn=self.postgresql_conn,
+                        input_conn=self.input_conn,
+                        input_schema=self.input_schema,
+                        output_conn=self.output_conn,
+                        output_schema=self.output_schema,
+                        output_table=self.output_table,
                     )
             except Py3dtilesException as e:
                 shutil.rmtree(out_folder)
@@ -570,7 +587,7 @@ class Converter:
                 if self.verbose >= 1:
                     print("Writing 3dtiles")
 
-                if not self.postgresql_conn:
+                if not self.input_conn:
                     tiler_name_str = tiler.name.decode("utf-8")
                     tileset_path = out_folder / f"tileset_{tiler_name_str}.json"
                     tileset_paths.append(tileset_path)
@@ -584,7 +601,7 @@ class Converter:
                 if self.benchmark:
                     tiler.benchmark(self.benchmark, startup)
 
-            if not self.postgresql_conn:
+            if not self.input_conn:
                 if len(tileset_paths) == 1:
                     # only one tileset, use that
                     tileset_paths[0].rename(out_folder / "tileset.json")
@@ -644,9 +661,29 @@ def _init_parser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "files_or_conn",
-        nargs="+",
-        help="Filenames to process or postgresql connection string. The file must use the .las, .laz (lastools must be installed), .xyz or .ply format.",
+        "--input-conn",
+        required=True,
+        help="Input postgresql connection string. The format expected is postgresql://user:password@host:port/database.",
+    )
+    parser.add_argument(
+        "--input-schema",
+        required=True,
+        help="Input schema containing multipoint tables.",
+    )
+    parser.add_argument(
+        "--output-conn",
+        required=True,
+        help="Output postgresql connection string. The format expected is postgresql://user:password@host:port/database.",
+    )
+    parser.add_argument(
+        "--output-schema",
+        required=True,
+        help="Output schema containing tables with points in pg_pointcloud format.",
+    )
+    parser.add_argument(
+        "--output-table",
+        required=True,
+        help="Output table containing points in pg_pointcloud format.",
     )
     parser.add_argument(
         "--out",
@@ -656,7 +693,7 @@ def _init_parser(
     )
     parser.add_argument(
         "--overwrite",
-        help="Delete and recreate the ouput folder if it already exists. WARNING: be careful, there will be no confirmation!",
+        help="Delete and recreate the ouput table if it already exists. WARNING: be careful, there will be no confirmation!",
         action="store_true",
     )
     parser.add_argument(
@@ -713,8 +750,12 @@ def _init_parser(
 def _main(args: argparse.Namespace) -> None:
     try:
         return convert(
-            args.files_or_conn,
-            args.out,
+            input_conn=args.input_conn,
+            input_schema=args.input_schema,
+            output_conn=args.output_conn,
+            output_schema=args.output_schema,
+            output_table=args.output_table,
+            outfolder=args.out,
             overwrite=args.overwrite,
             jobs=args.jobs,
             cache_size=args.cache_size,

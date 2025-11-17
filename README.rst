@@ -9,7 +9,51 @@ Dev env
 Ubuntu
 ------
 
-TODO
+Création d'un environnement virtuel pour installer l'outil :
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install ".[shom]"
+```
+
+Vérification :
+
+```
+which tethys_tiler
+tethys_tiler --help
+```
+
+Exécution de l'outil :
+
+```
+tethys_tiler convert --overwrite --input-conn "postgresql://postgres:postgres@localhost:5432/shom2" --input-schema "sonde_decoupe" --output-conn "postgresql://postgres:postgres@localhost:5432/shom2" --output-schema "public" --output-table "sonde"
+```
+
+Les arguments suivants sont requis : `--input-conn`, `--input-schema`, `--output-conn`, `--output-schema`, `--output-table`.
+
+L'argument `--overwrite` permet de recréer la table de sortie.
+
+Des tests unitaires ont été développés.
+
+Les tests s'appuient sur le fichier d'environnement `tests/.test.env`. Des valeurs par défaut sont assignés, pensez à les modifer si besoin (**les paramètres de connexion**).
+
+Ce fichier contient 5 variables d'environnement :
+
+- `` :
+- `PYTEST_INPUT_CONN` : paramètres de connexion à la base de données en entrée
+- `PYTEST_INPUT_SCHEMA` : schéma de la base de données en entrée qui contient les tables de multipoints. Ce schéma sera créé et de la donnée test sera insérée.
+- `PYTEST_OUTPUT_CONN` : paramètres de connexion à la base de données de sortie
+- `PYTEST_OUTPUT_SCHEMA` : schéma de la base de données de sortie où sera créé la table qui stockera les points au format pg_pointcloud
+- `PYTEST_OUTPUT_TABLE` : nom de la table qui stockera les points au format pg_pointcloud
+
+Une fois défini, vous pouvez exécuter vos tests.
+
+```
+pip install ".[dev]"
+pytest
+pytest tests/test_convert.py
+```
 
 Nix
 ---

@@ -1,17 +1,16 @@
-import copy
 import json
+import os
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import numpy.typing as npt
 import plyfile
-from pyproj import CRS
+import psycopg
 from pytest import fixture
 
-from py3dtiles.convert import convert
 from py3dtiles.tilers.b3dm.wkb_utils import PolygonType
 from py3dtiles.tilers.point.node import Grid, Node
 from py3dtiles.tileset import BoundingVolumeBox, Tile, TileSet
@@ -22,6 +21,173 @@ from py3dtiles.typing import ExtraFieldsDescription
 from py3dtiles.utils import compute_spacing
 
 from .fixtures.mock_extension import MockExtension
+
+INPUT_CONN = cast(str, os.getenv("PYTEST_INPUT_CONN"))
+INPUT_SCHEMA = os.getenv("PYTEST_INPUT_SCHEMA")
+OUTPUT_CONN = cast(str, os.getenv("PYTEST_OUTPUT_CONN"))
+SURFAC_SCHEMA = "surfac"
+SURFAC_TABLE = "surfac_decoup"
+POINTS_TABLE = [
+    {
+        "objnam": "S210000000-001",
+        "pk_tethys": "30160195",
+        "tablename": "S210000000_001",
+        "points": ",".join(
+            [
+                f"{x} {y} {z}"
+                for x, y, z in [
+                    (1, 2, 3),
+                    (2, 3, 4),
+                    (3, 4, 5),
+                    (4, 5, 6),
+                    (5, 6, 7),
+                    (6, 7, 8),
+                    (7, 8, 9),
+                    (8, 9, 10),
+                    (9, 10, 11),
+                    (10, 11, 12),
+                ]
+            ]
+        ),
+    },
+    {
+        "objnam": "S210000000-002",
+        "pk_tethys": "20160195",
+        "tablename": "S210000000_002",
+        "points": str(
+            ",".join(
+                [
+                    f"{x} {y} {z}"
+                    for x, y, z in [
+                        (11, 12, 13),
+                        (12, 13, 14),
+                        (13, 14, 15),
+                        (14, 15, 16),
+                        (15, 16, 17),
+                        (16, 17, 18),
+                        (17, 18, 19),
+                        (18, 19, 20),
+                        (19, 20, 21),
+                        (20, 21, 22),
+                        (21, 22, 23),
+                        (22, 23, 24),
+                        (23, 24, 25),
+                        (24, 25, 26),
+                        (25, 26, 27),
+                    ]
+                ]
+            ),
+        ),
+    },
+]
+
+if INPUT_CONN is None:
+    raise ValueError("Environment variable PYTEST_INPUT_CONN is not set")
+
+
+@fixture(scope="session")
+def setup_test_convert_db() -> None:
+    """
+    Prépare la base pour les tests du module test_convert.
+    """
+
+    # Input database
+    with psycopg.connect(INPUT_CONN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(f"CREATE SCHEMA IF NOT EXISTS {INPUT_SCHEMA};")
+        cur.execute(f"CREATE SCHEMA IF NOT EXISTS {SURFAC_SCHEMA};")
+        cur.execute("CREATE EXTENSION IF NOT EXISTS postgis;")
+
+        # Table surfac.surfac_decoup
+        cur.execute(
+            f"""CREATE TABLE IF NOT EXISTS {SURFAC_SCHEMA}.{SURFAC_TABLE}
+                (objnam text,
+                pk_tethys text)
+            """
+        )
+
+        for table in POINTS_TABLE:
+            cur.execute(
+                f"""DELETE FROM {SURFAC_SCHEMA}.{SURFAC_TABLE} WHERE objnam = '{table["objnam"]}';"""
+            )
+            cur.execute(
+                f"""INSERT INTO {SURFAC_SCHEMA}.{SURFAC_TABLE} (objnam, pk_tethys) VALUES
+                ('{table["objnam"]}', '{table["pk_tethys"]}')
+                """
+            )
+
+            # Insert points test
+            cur.execute(
+                f"""DROP TABLE IF EXISTS {INPUT_SCHEMA}.{table["tablename"]};"""
+            )
+            cur.execute(
+                f"""CREATE TABLE IF NOT EXISTS {INPUT_SCHEMA}.{table["tablename"]}
+                (
+                geom geometry(GeometryZ,4326)
+                )
+            """
+            )
+            wkt_multipoint = f"MULTIPOINT Z({table['points']})"
+            cur.execute(
+                f"""INSERT INTO {INPUT_SCHEMA}.{table["tablename"]} (geom)
+                    VALUES (ST_GeomFromText('{wkt_multipoint}', 4326))
+                """
+            )
+
+    # Output database
+    with psycopg.connect(OUTPUT_CONN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("CREATE EXTENSION IF NOT EXISTS postgis;")
+        cur.execute("CREATE EXTENSION IF NOT EXISTS pointcloud;")
+        cur.execute("CREATE EXTENSION IF NOT EXISTS pointcloud_postgis;")
+        cur.execute("TRUNCATE public.pointcloud_formats;")
+        cur.execute(
+            """INSERT INTO public.pointcloud_formats (pcid, srid, schema) VALUES
+                    (1, 4326, '<?xml version="1.0" encoding="UTF-8"?>
+<pc:PointCloudSchema xmlns:pc="http://pointcloud.org/schemas/PC/1.1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <pc:dimension>
+    <pc:position>1</pc:position>
+    <pc:size>4</pc:size>
+    <pc:description>The id of the surfac from which this point comes from</pc:description>
+    <pc:name>surfac_id</pc:name>
+    <pc:interpretation>uint32_t</pc:interpretation>
+    <pc:scale>1</pc:scale>
+    </pc:dimension>
+    <pc:dimension>
+    <pc:position>2</pc:position>
+    <pc:size>4</pc:size>
+    <pc:description>X coordinate as a long integer. You must use the
+                    scale and offset information of the header to
+                    determine the double value.</pc:description>
+    <pc:name>X</pc:name>
+    <pc:interpretation>int32_t</pc:interpretation>
+    <pc:scale>0.0000001</pc:scale>
+    </pc:dimension>
+    <pc:dimension>
+    <pc:position>3</pc:position>
+    <pc:size>4</pc:size>
+    <pc:description>Y coordinate as a long integer. You must use the
+                    scale and offset information of the header to
+                    determine the double value.</pc:description>
+    <pc:name>Y</pc:name>
+    <pc:interpretation>int32_t</pc:interpretation>
+    <pc:scale>0.0000001</pc:scale>
+    </pc:dimension>
+    <pc:dimension>
+    <pc:position>4</pc:position>
+    <pc:size>4</pc:size>
+    <pc:description>Z coordinate as a long integer. You must use the
+                    scale and offset information of the header to
+                    determine the double value.</pc:description>
+    <pc:name>Z</pc:name>
+    <pc:interpretation>int32_t</pc:interpretation>
+    <pc:scale>0.001</pc:scale>
+    </pc:dimension>
+    <pc:metadata>
+    <Metadata name="compression">dimensional</Metadata>
+    </pc:metadata>
+</pc:PointCloudSchema>')
+                    """
+        )
 
 
 @fixture()
@@ -41,23 +207,23 @@ def fixtures_dir() -> Path:
     return (Path(__file__).parent / "fixtures").absolute()
 
 
-@fixture
-def tmp_dir_with_content(tmp_dir: Path, fixtures_dir: Path) -> Iterator[Path]:
-    tileset_folder = tmp_dir / "simple_xyz"
-    convert(fixtures_dir / "simple.xyz", outfolder=tileset_folder, overwrite=True)
-    yield tileset_folder
+# @fixture
+# def tmp_dir_with_content(tmp_dir: Path, fixtures_dir: Path) -> Iterator[Path]:
+#     tileset_folder = tmp_dir / "simple_xyz"
+#     convert(fixtures_dir / "simple.xyz", outfolder=tileset_folder, overwrite=True)
+#     yield tileset_folder
 
 
-@fixture
-def tileset_path_1(tmp_dir: Path, fixtures_dir: Path) -> Iterator[Path]:
-    tileset_folder = tmp_dir / "1"
-    convert(
-        fixtures_dir / "with_srs_3857.las",
-        crs_out=CRS.from_epsg(3950),
-        outfolder=tileset_folder,
-        extra_fields=["intensity", "raw_classification"],
-    )
-    yield tileset_folder / "tileset.json"
+# @fixture
+# def tileset_path_1(tmp_dir: Path, fixtures_dir: Path) -> Iterator[Path]:
+#     tileset_folder = tmp_dir / "1"
+#     convert(
+#         fixtures_dir / "with_srs_3857.las",
+#         crs_out=CRS.from_epsg(3950),
+#         outfolder=tileset_folder,
+#         extra_fields=["intensity", "raw_classification"],
+#     )
+#     yield tileset_folder / "tileset.json"
 
 
 @fixture
@@ -67,15 +233,15 @@ def tileset_1(tileset_path_1: Path) -> TileSet:
     return tileset
 
 
-@fixture
-def tileset_path_2(tmp_dir: Path, fixtures_dir: Path) -> Iterator[Path]:
-    tileset_folder = tmp_dir / "2"
-    convert(
-        fixtures_dir / "with_srs_3950.las",
-        outfolder=tileset_folder,
-        extra_fields=["intensity", "raw_classification"],
-    )
-    yield tileset_folder / "tileset.json"
+# @fixture
+# def tileset_path_2(tmp_dir: Path, fixtures_dir: Path) -> Iterator[Path]:
+#     tileset_folder = tmp_dir / "2"
+#     convert(
+#         fixtures_dir / "with_srs_3950.las",
+#         outfolder=tileset_folder,
+#         extra_fields=["intensity", "raw_classification"],
+#     )
+#     yield tileset_folder / "tileset.json"
 
 
 @fixture
@@ -211,25 +377,25 @@ def tileset() -> TileSet:
     return tile_set
 
 
-@fixture
-def tileset_on_disk_with_sub_tileset_path(
-    tmp_dir: Path, fixtures_dir: Path
-) -> Iterator[Path]:
-    convert(fixtures_dir / "simple.xyz", outfolder=tmp_dir, overwrite=True)
+# @fixture
+# def tileset_on_disk_with_sub_tileset_path(
+#     tmp_dir: Path, fixtures_dir: Path
+# ) -> Iterator[Path]:
+#     convert(fixtures_dir / "simple.xyz", outfolder=tmp_dir, overwrite=True)
 
-    sub_tileset_path = tmp_dir / "tileset.json"
-    main_tileset_path = tmp_dir / "upper_tileset.json"
-    sub_tileset = TileSet.from_file(sub_tileset_path)
+#     sub_tileset_path = tmp_dir / "tileset.json"
+#     main_tileset_path = tmp_dir / "upper_tileset.json"
+#     sub_tileset = TileSet.from_file(sub_tileset_path)
 
-    tileset = TileSet()
-    tileset.root_tile.content_uri = Path("tileset.json")
-    tileset.root_tile.bounding_volume = copy.deepcopy(
-        sub_tileset.root_tile.bounding_volume
-    )
-    tileset.root_tile.transform = copy.deepcopy(sub_tileset.root_tile.transform)
-    tileset.write_as_json(main_tileset_path)
+#     tileset = TileSet()
+#     tileset.root_tile.content_uri = Path("tileset.json")
+#     tileset.root_tile.bounding_volume = copy.deepcopy(
+#         sub_tileset.root_tile.bounding_volume
+#     )
+#     tileset.root_tile.transform = copy.deepcopy(sub_tileset.root_tile.transform)
+#     tileset.write_as_json(main_tileset_path)
 
-    yield main_tileset_path
+#     yield main_tileset_path
 
 
 @fixture
