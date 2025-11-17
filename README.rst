@@ -27,7 +27,7 @@ tethys_tiler --help
 Exécution de l'outil :
 
 ```
-tethys_tiler convert --overwrite --input-conn "postgresql://postgres:postgres@localhost:5432/shom2" --input-schema "sonde_decoupe" --output-conn "postgresql://postgres:postgres@localhost:5432/shom2" --output-schema "public" --output-table "sonde"
+tethys_tiler --overwrite --input-conn "postgresql://postgres:postgres@localhost:5432/shom2" --input-schema "sonde_decoupe" --output-conn "postgresql://postgres:postgres@localhost:5432/shom2" --output-schema "public" --output-table "sonde"
 ```
 
 Les arguments suivants sont requis : `--input-conn`, `--input-schema`, `--output-conn`, `--output-schema`, `--output-table`.

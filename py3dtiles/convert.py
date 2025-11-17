@@ -653,13 +653,8 @@ class Converter:
 
 
 def _init_parser(
-    subparser: "argparse._SubParsersAction[Any]",
-) -> argparse.ArgumentParser:
-    parser: argparse.ArgumentParser = subparser.add_parser(
-        "convert",
-        help="Convert input 3D data to a 3dtiles tileset.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
+    parser: "argparse.ArgumentParser",
+) -> None:
     parser.add_argument(
         "--input-conn",
         required=True,
@@ -743,8 +738,6 @@ def _init_parser(
         help="When converting from a CRS to another, pass the `always_xy` flag to pyproj. This is useful if your data is in a CRS whose definition specifies an axis order other than easting/northing, but your data still have the easting component in the first field (often named X or longitude). See https://pyproj4.github.io/pyproj/stable/gotchas.html#axis-order-changes-in-proj-6 for more information. ",
         action="store_true",
     )
-
-    return parser
 
 
 def _main(args: argparse.Namespace) -> None:

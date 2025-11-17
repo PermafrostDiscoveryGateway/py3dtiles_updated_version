@@ -125,7 +125,7 @@ test:
   script:
     - pytest
     # Test the cli
-    - tethys_tiler convert --overwrite --input-conn "postgresql://${POSTGRES_USER}:${POSTGRES_USER}@localhost:5432/${POSTGRES_DB}" --input-schema "test_input_schema" --output-conn "postgresql://${POSTGRES_USER}:${POSTGRES_USER}@localhost:5432/${POSTGRES_DB}" --output-schema "test_output_schema" --output-table "test_output_table"
+    - tethys_tiler --overwrite --input-conn "postgresql://${POSTGRES_USER}:${POSTGRES_USER}@localhost:5432/${POSTGRES_DB}" --input-schema "test_input_schema" --output-conn "postgresql://${POSTGRES_USER}:${POSTGRES_USER}@localhost:5432/${POSTGRES_DB}" --output-schema "test_output_schema" --output-table "test_output_table"
   artifacts:
     when: always
     paths:
@@ -162,7 +162,6 @@ windows-test:
   script:
     - pytest --ignore=tests/test_convert.py
     - tethys_tiler --help
-    - tethys_tiler info tests/fixtures/pointCloudRGB.pnts
   rules:
     - !reference [.default_rules, rules]
 
