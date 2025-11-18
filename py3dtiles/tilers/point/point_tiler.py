@@ -113,6 +113,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     output_conn: str
     output_schema: str
     output_table: str
+    max_tile_size: int
 
     def __init__(
         self,
@@ -131,6 +132,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         output_conn: str = "",
         output_schema: str = "",
         output_table: str = "",
+        max_tile_size: int = 20_000,
     ):
         """
         Constructs a PointTiler
@@ -157,6 +159,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self.output_conn = output_conn
         self.output_schema = output_schema
         self.output_table = output_table
+        self.max_tile_size = max_tile_size
 
     def get_worker(self) -> PointTilerWorker:
         return PointTilerWorker(self.shared_metadata)
@@ -228,6 +231,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             self.rgb,
             self.color_scale,
             self.files_tables_info["extra_fields"],
+            self.max_tile_size,
             self.verbosity,
             self.input_conn,
             self.input_schema,

@@ -168,6 +168,7 @@ class Node:
         points: Points,
         *,
         make_empty_node: bool = False,
+        max_tile_size: int = 20_000,
     ) -> None:
         if make_empty_node:
             self.children = []
@@ -179,8 +180,8 @@ class Node:
             self.points.append(points)
             count = sum([pt.positions.shape[0] for pt in self.points])
             # stop subdividing if spacing is 1mm
-            if count >= 20000 and self.spacing > 0.001 * scale:
-                self._split(scale)
+            if count >= max_tile_size and self.spacing > 0.001 * scale:
+                self._split(scale, max_tile_size)
             self.dirty = True
 
             return
@@ -205,9 +206,11 @@ class Node:
             return self.grid.needs_balance()
         return False
 
-    def flush_pending_points(self, catalog: NodeCatalog, scale: float) -> None:
+    def flush_pending_points(
+        self, catalog: NodeCatalog, scale: float, max_tile_size: int
+    ) -> None:
         for name, pt in self._get_pending_points():
-            catalog.get_node(name).insert(scale, pt)
+            catalog.get_node(name).insert(scale, pt, max_tile_size=max_tile_size)
         self.pending_points = []
 
     def dump_pending_points(self) -> list[tuple[bytes, bytes, int]]:
@@ -282,10 +285,10 @@ class Node:
                     extra_fields=extra_fields,
                 )
 
-    def _split(self, scale: float) -> None:
+    def _split(self, scale: float, max_tile_size: int) -> None:
         self.children = []
         for pt in self.points:
-            self.insert(scale, pt)
+            self.insert(scale, pt, max_tile_size=max_tile_size)
         self.points = []
 
     def get_point_count(

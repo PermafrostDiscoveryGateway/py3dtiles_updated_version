@@ -22,6 +22,7 @@ def test_convert(setup_test_convert_db: Any) -> None:
         output_schema=output_schema,
         output_table=output_table,
         overwrite=True,
+        max_tile_size=10_000,
     )
     nb_points_start_first_table = len(POINTS_TABLE[0]["points"].split(","))
     nb_points_start_second_table = len(POINTS_TABLE[1]["points"].split(","))

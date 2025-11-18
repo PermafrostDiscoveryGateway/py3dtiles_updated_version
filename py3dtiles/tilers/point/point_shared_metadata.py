@@ -20,6 +20,7 @@ class PointSharedMetadata(SharedMetadata):
     write_rgb: bool
     color_scale: Optional[float]
     extra_fields_to_include: list[ExtraFieldsDescription]
+    max_tile_size: int
     verbosity: int
     input_conn: str = ""
     input_schema: str = ""

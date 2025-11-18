@@ -238,6 +238,7 @@ def convert(
     output_conn: str,
     output_schema: str,
     output_table: str,
+    max_tile_size: int,
     outfolder: Union[str, Path] = "./tmp",
     overwrite: bool = False,
     jobs: int = CPU_COUNT,
@@ -303,6 +304,7 @@ def convert(
             output_conn=output_conn,
             output_schema=output_schema,
             output_table=output_table,
+            max_tile_size=max_tile_size,
         )
     ]
     converter = Converter(
@@ -631,6 +633,13 @@ def _init_parser(
         help="Output table containing points in pg_pointcloud format.",
     )
     parser.add_argument(
+        "--max-tile-size",
+        "-s",
+        required=False,
+        default=20_000,
+        help="Maximum number of points in a tile",
+    )
+    parser.add_argument(
         "--tmp",
         type=str,
         help="The folder where the temporary files will be written.",
@@ -690,12 +699,13 @@ def _init_parser(
 def _main(args: argparse.Namespace) -> None:
     try:
         return convert(
+            max_tile_size=int(args.max_tile_size),
             input_conn=args.input_conn,
             input_schema=args.input_schema,
             output_conn=args.output_conn,
             output_schema=args.output_schema,
             output_table=args.output_table,
-            outfolder=args.out,
+            outfolder=args.tmp,
             overwrite=args.overwrite,
             jobs=args.jobs,
             cache_size=args.cache_size,
