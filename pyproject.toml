@@ -99,6 +99,7 @@ addopts = """
     --cov-report=html
 """
 env_files = [
+    "tests/.localtest.env",
     "tests/.test.env",
 ]
 
