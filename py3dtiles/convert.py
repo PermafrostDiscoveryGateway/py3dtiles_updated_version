@@ -238,7 +238,7 @@ def convert(
     output_conn: str,
     output_schema: str,
     output_table: str,
-    outfolder: Union[str, Path] = "./3dtiles",
+    outfolder: Union[str, Path] = "./tmp",
     overwrite: bool = False,
     jobs: int = CPU_COUNT,
     cache_size: int = DEFAULT_CACHE_SIZE,
@@ -631,10 +631,10 @@ def _init_parser(
         help="Output table containing points in pg_pointcloud format.",
     )
     parser.add_argument(
-        "--out",
+        "--tmp",
         type=str,
-        help="The folder where the resulting tileset will be written.",
-        default="./3dtiles",
+        help="The folder where the temporary files will be written.",
+        default="./tmp",
     )
     parser.add_argument(
         "--overwrite",
