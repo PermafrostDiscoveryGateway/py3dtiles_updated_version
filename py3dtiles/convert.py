@@ -239,7 +239,7 @@ def convert(
     output_schema: str,
     output_table: str,
     max_tile_size: int,
-    outfolder: Union[str, Path] = "./tmp",
+    outfolder: Union[str, Path] = "./tmp_tethys_tiler",
     overwrite: bool = False,
     jobs: int = CPU_COUNT,
     cache_size: int = DEFAULT_CACHE_SIZE,
