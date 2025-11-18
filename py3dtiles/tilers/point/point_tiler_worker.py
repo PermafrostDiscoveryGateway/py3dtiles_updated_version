@@ -145,6 +145,7 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                 tasks,
                 begin,
                 log_file,
+                max_tile_size=self.shared_metadata.max_tile_size,
             )
             for proc_name, proc_data, proc_point_count in node_process.run():
                 yield [

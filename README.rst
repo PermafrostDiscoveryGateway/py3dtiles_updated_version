@@ -34,6 +34,8 @@ Les arguments suivants sont requis : `--input-conn`, `--input-schema`, `--output
 
 L'argument `--overwrite` permet de recréer la table de sortie.
 
+L'argument `--max-tile-size` permet de changer le nombre de point maximum dans chaque tuile.
+
 Des tests unitaires ont été développés.
 
 Les tests s'appuient sur le fichier d'environnement `tests/.test.env`. Des valeurs par défaut sont assignés, pensez à les modifer si besoin (**les paramètres de connexion**).

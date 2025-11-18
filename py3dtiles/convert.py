@@ -23,7 +23,6 @@ from py3dtiles.exceptions import (
     TilerNotFoundException,
     WorkerException,
 )
-from py3dtiles.merger import merge_from_files
 from py3dtiles.tilers.base_tiler import Tiler
 from py3dtiles.tilers.base_tiler.message_type import ManagerMessage, WorkerMessageType
 from py3dtiles.tilers.base_tiler.tiler_worker import TilerWorker
@@ -239,7 +238,8 @@ def convert(
     output_conn: str,
     output_schema: str,
     output_table: str,
-    outfolder: Union[str, Path] = "./3dtiles",
+    max_tile_size: int,
+    outfolder: Union[str, Path] = "./tmp_tethys_tiler",
     overwrite: bool = False,
     jobs: int = CPU_COUNT,
     cache_size: int = DEFAULT_CACHE_SIZE,
@@ -281,22 +281,11 @@ def convert(
 
     """
 
-    postgresql_conversion = True
-
-    if postgresql_conversion:
-        with PostgreSQLClient(input_conn) as db:
-            tables = db.list_tables(schema_name=input_schema)
-        if extra_fields is None:
-            extra_fields = []
-        extra_fields.append("pk_tethys")
-    else:
-        files_or_conn = None
-        files = (
-            [files_or_conn] if isinstance(files_or_conn, (str, Path)) else files_or_conn
-        )
-        paths: list[Path] = []
-        if files:
-            paths = [Path(file) for file in files]
+    with PostgreSQLClient(input_conn) as db:
+        tables = db.list_tables(schema_name=input_schema)
+    if extra_fields is None:
+        extra_fields = []
+    extra_fields.append("pk_tethys")
 
     tilers: list[Tiler[Any, Any]] = [
         PointTiler(
@@ -315,6 +304,7 @@ def convert(
             output_conn=output_conn,
             output_schema=output_schema,
             output_table=output_table,
+            max_tile_size=max_tile_size,
         )
     ]
     converter = Converter(
@@ -336,39 +326,26 @@ def convert(
         output_table=output_table,
     )
 
-    if postgresql_conversion:
-        try:
-            with PostgreSQLClient(output_conn) as db:
-                # drop / create output table sonde
-                if overwrite:
-                    db.create_output_table_sonde(
-                        schema_name=output_schema, table_name=output_table
-                    )
-                converter.convert(
-                    tables=tables,
-                    out_folder=Path(outfolder),
-                    overwrite=overwrite,
-                )
-                db.create_index_output_table_sonde(
+    try:
+        with PostgreSQLClient(output_conn) as db:
+            # drop / create output table sonde
+            if overwrite:
+                db.create_output_table_sonde(
                     schema_name=output_schema, table_name=output_table
                 )
-        except TilerNotFoundException:
-            print("ERROR: support not found for database tables", tables)
-            print(
-                "Please check https://py3dtiles.org/v9.0.0/install.html#file-formats-support"
+            converter.convert(
+                out_folder=Path(outfolder),
+                tables=tables,
+                overwrite=overwrite,
             )
-            sys.exit(1)
-    else:
-        try:
-            return converter.convert(
-                files=paths, out_folder=Path(outfolder), overwrite=overwrite
+            db.create_index_output_table_sonde(
+                schema_name=output_schema, table_name=output_table
             )
-        except TilerNotFoundException:
-            print("ERROR: support not found for files", files)
-            print(
-                "Please check https://py3dtiles.org/v9.0.0/install.html#file-formats-support"
-            )
-            sys.exit(1)
+    except TilerNotFoundException:
+        print("ERROR: support not found for database tables", tables)
+        print(
+            "Please check https://py3dtiles.org/v9.0.0/install.html#file-formats-support"
+        )
 
 
 class Converter:
@@ -468,7 +445,6 @@ class Converter:
 
         :param files: Filenames to process. The file must use the .las, .laz, .xyz or .ply format.
         :param tables: Tablenames to process.
-        :param outfolder: The folder where the resulting tileset will be written.
         :param overwrite: Overwrite the output folder if it already exists.
 
         :raises SrsInMissingException: if py3dtiles couldn't find srs informations in input files and srs_in is not specified
@@ -545,15 +521,9 @@ class Converter:
         startup: float = time.time()
 
         try:
-            tileset_paths = []
             for tiler in self.tilers:
-                if files:
-                    if tiler.name not in paths_by_tiler_name:
-                        continue
-                # postgresql
-                else:
-                    if tiler.name not in tables_by_tiler_name:
-                        continue
+                if tiler.name not in tables_by_tiler_name:
+                    continue
 
                 while True:
                     if (
@@ -587,29 +557,11 @@ class Converter:
                 if self.verbose >= 1:
                     print("Writing 3dtiles")
 
-                if not self.input_conn:
-                    tiler_name_str = tiler.name.decode("utf-8")
-                    tileset_path = out_folder / f"tileset_{tiler_name_str}.json"
-                    tileset_paths.append(tileset_path)
-                    tileset = tiler.get_tileset(use_process_pool=self.use_process_pool)
-                    with tileset_path.open("w") as f:
-                        f.write(tileset.to_json())
-
                 if self.verbose >= 1:
                     print(f"Tiler {tiler.name!r} done")
 
                 if self.benchmark:
                     tiler.benchmark(self.benchmark, startup)
-
-            if not self.input_conn:
-                if len(tileset_paths) == 1:
-                    # only one tileset, use that
-                    tileset_paths[0].rename(out_folder / "tileset.json")
-                else:
-                    if self.verbose >= 1:
-                        print("Merging tilesets")
-                    merge_from_files(tileset_paths, out_folder / "tileset.json")
-
         finally:
             self.zmq_manager.shutdown_all_processes()
             self.zmq_manager.join_all_processes()
@@ -681,10 +633,17 @@ def _init_parser(
         help="Output table containing points in pg_pointcloud format.",
     )
     parser.add_argument(
-        "--out",
+        "--max-tile-size",
+        "-s",
+        required=False,
+        default=20_000,
+        help="Maximum number of points in a tile",
+    )
+    parser.add_argument(
+        "--tmp",
         type=str,
-        help="The folder where the resulting tileset will be written.",
-        default="./3dtiles",
+        help="The folder where the temporary files will be written.",
+        default="./tmp",
     )
     parser.add_argument(
         "--overwrite",
@@ -715,9 +674,6 @@ def _init_parser(
         "--benchmark", help="Print summary at the end of the process", type=str
     )
     parser.add_argument(
-        "--no-rgb", help="Don't export rgb attributes", action="store_true"
-    )
-    parser.add_argument(
         "--extra-fields",
         help="Extra field names present in source data to include in resulting tileset. All input files *must* have this fields, with the same data type.",
         action="append",
@@ -743,12 +699,13 @@ def _init_parser(
 def _main(args: argparse.Namespace) -> None:
     try:
         return convert(
+            max_tile_size=int(args.max_tile_size),
             input_conn=args.input_conn,
             input_schema=args.input_schema,
             output_conn=args.output_conn,
             output_schema=args.output_schema,
             output_table=args.output_table,
-            outfolder=args.out,
+            outfolder=args.tmp,
             overwrite=args.overwrite,
             jobs=args.jobs,
             cache_size=args.cache_size,
@@ -757,7 +714,7 @@ def _main(args: argparse.Namespace) -> None:
             force_crs_in=args.force_srs_in,
             pyproj_always_xy=args.pyproj_always_xy,
             benchmark=args.benchmark,
-            rgb=not args.no_rgb,
+            rgb=False,
             extra_fields=[] if args.extra_fields is None else args.extra_fields,
             color_scale=args.color_scale,
             use_process_pool=not args.disable_processpool,

@@ -17,6 +17,7 @@ class NodeProcess:
         tasks: list[bytes],
         begin: float,
         log_file: Optional[TextIO],
+        max_tile_size: int,
     ):
         self.node_catalog = node_catalog
         self.scale = scale
@@ -25,6 +26,7 @@ class NodeProcess:
         self.begin = begin
         self.log_file = log_file
         self.total_point_count = 0
+        self.max_tile_size = max_tile_size
 
     def _flush(
         self,
@@ -40,7 +42,7 @@ class NodeProcess:
                 yield from node.dump_pending_points()
             return
 
-        node.flush_pending_points(self.node_catalog, self.scale)
+        node.flush_pending_points(self.node_catalog, self.scale, self.max_tile_size)
         if node.children is not None:
             # then flush children
             children = node.children
@@ -131,6 +133,7 @@ class NodeProcess:
                     extra_fields=data["extra_fields"],
                 ),
                 make_empty_node=halt_at_depth == 0,
+                max_tile_size=self.max_tile_size,
             )
 
             self.total_point_count += point_count
