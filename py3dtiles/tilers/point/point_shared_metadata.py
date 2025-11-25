@@ -27,3 +27,5 @@ class PointSharedMetadata(SharedMetadata):
     output_conn: str = ""
     output_schema: str = ""
     output_table: str = ""
+    output_pcid: int = 0
+    output_column: str = ""

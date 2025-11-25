@@ -55,14 +55,9 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                 parameters["offset_scale"],
                 parameters["portion"],
                 self.shared_metadata.transformer,
-                self.shared_metadata.color_scale,
-                self.shared_metadata.write_rgb,
                 self.shared_metadata.extra_fields_to_include,
-                parameters.get("input_conn"),
-                parameters.get("input_schema"),
-                parameters.get("output_conn"),
-                parameters.get("output_schema"),
-                parameters.get("output_table"),
+                self.shared_metadata.input_conn,
+                self.shared_metadata.input_schema,
             )
         else:
             reader_gen = reader.run(
@@ -104,6 +99,8 @@ class PointTilerWorker(TilerWorker[PointSharedMetadata]):
                     self.shared_metadata.output_conn,
                     self.shared_metadata.output_schema,
                     self.shared_metadata.output_table,
+                    self.shared_metadata.output_pcid,
+                    self.shared_metadata.output_column,
                     transformer,
                 )
             yield [

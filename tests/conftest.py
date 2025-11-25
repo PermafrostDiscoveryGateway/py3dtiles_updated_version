@@ -188,6 +188,10 @@ def setup_test_convert_db() -> None:
 </pc:PointCloudSchema>')
                     """
         )
+        # copy just to have another pcid
+        cur.execute(
+            """INSERT INTO public.pointcloud_formats (pcid, srid, schema) select 2, srid, schema from public.pointcloud_formats"""
+        )
 
 
 @fixture()
