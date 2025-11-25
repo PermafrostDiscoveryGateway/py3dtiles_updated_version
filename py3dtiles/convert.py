@@ -248,7 +248,7 @@ def convert(
     force_crs_in: bool = False,
     pyproj_always_xy: bool = False,
     benchmark: Optional[str] = None,
-    rgb: bool = True,
+    rgb: bool = False,
     extra_fields: Optional[list[str]] = None,
     color_scale: Optional[float] = None,
     use_process_pool: bool = True,
