@@ -16,6 +16,7 @@
       perSystem =
         let
           dbName = "tethys";
+          testDbName = "tethys_test";
           port = 15436;
           socketDir = "/tmp";
         in
@@ -44,6 +45,9 @@
                     name = dbName;
                     schemas = [ sql/init_tethys.sql ];
                   }
+                  {
+                    name = testDbName;
+                  }
                 ];
               };
               # rely on PG* env var
@@ -60,10 +64,15 @@
             #   config.process-compose."default".services.outputs.devShell
             # ];
             buildInputs = with pkgs; [ python310 pg_tileserv postgresql ];
-            env = {
-              PGPORT = port;
+            env = rec {
+              PGPORT = toString port;
               PGDATABASE = dbName;
               PGHOST = socketDir;
+              PYTEST_INPUT_CONN = "postgresql:///${testDbName}?host=${PGHOST}&port=${PGPORT}";
+              PYTEST_INPUT_SCHEMA = "test_input";
+              PYTEST_OUTPUT_CONN = PYTEST_INPUT_CONN;
+              PYTEST_OUTPUT_SCHEMA = "test_output";
+              PYTEST_OUTPUT_TABLE = "sonde_output";
             };
             shellHook = ''
               set -h #remove "bash: hash: hashing disabled" warning !
@@ -82,7 +91,7 @@
 
               export TMPDIR=/tmp/pipcache
 
-              if [ ! -x $VENVPATH/bin/py3dtiles ] > /dev/null 2>&1; then
+              if [ ! -x $VENVPATH/bin/tethys_tiler ] > /dev/null 2>&1; then
                 python -m pip install --cache-dir=$TMPDIR --upgrade pip
                 python -m pip install --cache-dir="$TMPDIR" -e .\[postgres,las,ply,dev,doc,pack\]
                 # keep this line after so that ipython deps doesn't conflict with other deps

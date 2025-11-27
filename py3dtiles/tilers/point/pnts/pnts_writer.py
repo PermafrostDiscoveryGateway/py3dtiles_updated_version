@@ -44,6 +44,8 @@ def points_to_pgpointcloud_database(
     output_conn: str,
     output_schema: str,
     output_table: str,
+    output_pcid: int,
+    output_column: str,
     points: npt.NDArray[np.float32],
     pk_tethys: int,
 ) -> tuple[int, None]:
@@ -55,6 +57,8 @@ def points_to_pgpointcloud_database(
     :type output_schema: str
     :param output_table: Output table containing points in pg_pointcloud format
     :type output_table: str
+    :param output_pcid: The output pcid
+    :param output_column: The output column name in the output table
     :param points: List of points
     :type points: Points
     :param pk_tethys: pk_tethys id
@@ -67,6 +71,8 @@ def points_to_pgpointcloud_database(
         db.insert_points(
             schema_name=output_schema,
             table_name=output_table,
+            column_name=output_column,
+            pcid=output_pcid,
             pk_tethys=pk_tethys,
             coords=coords,
         )
@@ -81,6 +87,8 @@ def node_to_pnts(
     output_conn: str = "",
     output_schema: str = "",
     output_table: str = "",
+    output_pcid: int = 1,
+    output_column: str = "",
     transformer: bytes | None = None,
 ) -> int:
     points = node.get_points()
@@ -101,6 +109,8 @@ def node_to_pnts(
             output_conn=output_conn,
             output_schema=output_schema,
             output_table=output_table,
+            output_pcid=output_pcid,
+            output_column=output_column,
             points=xyz,
             pk_tethys=pk_tethys,
         )

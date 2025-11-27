@@ -64,6 +64,8 @@ Pour démarrer les services (y compris la base de donnée): `nix run`.
 
 Pour avoir un shell de développement, y compris le virtualenv python: `nix develop`.
 
+Les variables d'environnement sont placées de telles manières à ce que `psql` et `pytest` se connectent automatiquement au bon cluster (déclaré par `flake.nix`).
+
 Base de donnée
 ==============
 

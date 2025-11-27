@@ -132,6 +132,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         output_conn: str = "",
         output_schema: str = "",
         output_table: str = "",
+        output_pcid: int = 1,
+        output_column: str = "",
         max_tile_size: int = 20_000,
     ):
         """
@@ -159,6 +161,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         self.output_conn = output_conn
         self.output_schema = output_schema
         self.output_table = output_table
+        self.output_pcid = output_pcid
+        self.output_column = output_column
         self.max_tile_size = max_tile_size
 
     def get_worker(self) -> PointTilerWorker:
@@ -178,22 +182,11 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         files_tables: Union[list[Path], list[str]],
         working_dir: Path,
         out_folder: Path,
-        input_conn: str = "",
-        input_schema: str = "",
-        output_conn: str = "",
-        output_schema: str = "",
-        output_table: str = "",
     ) -> None:
         self.files_tables = files_tables
         self.out_folder = out_folder
 
-        self.input_conn = input_conn
-        self.input_schema = input_schema
-        self.output_conn = output_conn
-        self.output_schema = output_schema
-        self.output_table = output_table
-
-        if input_conn or output_conn:
+        if self.input_conn or self.output_conn:
             self.files_tables_info = self.get_tables_info(
                 crs_in=self.crs_in,
                 force_crs_in=self.force_crs_in,
@@ -238,6 +231,8 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
             self.output_conn,
             self.output_schema,
             self.output_table,
+            self.output_pcid,
+            self.output_column,
         )
 
     def supports(self, file: Union[Path, str], postgresql_table: bool = False) -> bool:

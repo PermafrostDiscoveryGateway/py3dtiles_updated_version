@@ -238,6 +238,8 @@ def convert(
     output_conn: str,
     output_schema: str,
     output_table: str,
+    output_column: str,
+    output_pcid: int,
     max_tile_size: int,
     outfolder: Union[str, Path] = "./tmp_tethys_tiler",
     overwrite: bool = False,
@@ -248,7 +250,7 @@ def convert(
     force_crs_in: bool = False,
     pyproj_always_xy: bool = False,
     benchmark: Optional[str] = None,
-    rgb: bool = True,
+    rgb: bool = False,
     extra_fields: Optional[list[str]] = None,
     color_scale: Optional[float] = None,
     use_process_pool: bool = True,
@@ -262,6 +264,8 @@ def convert(
     :param output_conn: Output postgresql connection string
     :param output_schema: Output schema containing tables with points in pg_pointcloud format.
     :param output_table: Output table containing points in pg_pointcloud format.
+    :param output_column: Output column name.
+    :param output_pcid: Pcid of patches in the output table.
     :param files_or_conn: Filenames to process. The file must use the .las, .laz, .xyz or .ply format. Postgresql connection string can also be used to read pointclouds from a database.
     :param outfolder: The folder where the resulting tileset will be written.
     :param overwrite: Overwrite the ouput folder if it already exists.
@@ -304,26 +308,17 @@ def convert(
             output_conn=output_conn,
             output_schema=output_schema,
             output_table=output_table,
+            output_column=output_column,
+            output_pcid=output_pcid,
             max_tile_size=max_tile_size,
         )
     ]
     converter = Converter(
         tilers,
-        overwrite=overwrite,
         jobs=jobs,
-        cache_size=cache_size,
-        crs_out=crs_out,
-        crs_in=crs_in,
-        force_crs_in=force_crs_in,
-        pyproj_always_xy=pyproj_always_xy,
         benchmark=benchmark,
         use_process_pool=use_process_pool,
         verbose=verbose,
-        input_conn=input_conn,
-        input_schema=input_schema,
-        output_conn=output_conn,
-        output_schema=output_schema,
-        output_table=output_table,
     )
 
     try:
@@ -331,7 +326,10 @@ def convert(
             # drop / create output table sonde
             if overwrite:
                 db.create_output_table_sonde(
-                    schema_name=output_schema, table_name=output_table
+                    schema_name=output_schema,
+                    table_name=output_table,
+                    column_name=output_column,
+                    pcid=output_pcid,
                 )
             converter.convert(
                 out_folder=Path(outfolder),
@@ -339,7 +337,9 @@ def convert(
                 overwrite=overwrite,
             )
             db.create_index_output_table_sonde(
-                schema_name=output_schema, table_name=output_table
+                schema_name=output_schema,
+                table_name=output_table,
+                column_name=output_column,
             )
     except TilerNotFoundException:
         print("ERROR: support not found for database tables", tables)
@@ -368,21 +368,10 @@ class Converter:
     def __init__(
         self,
         tilers: list[Tiler[Any, Any]],
-        overwrite: bool = False,
         jobs: int = CPU_COUNT,
-        cache_size: int = DEFAULT_CACHE_SIZE,
-        crs_out: Optional[CRS] = None,
-        crs_in: Optional[CRS] = None,
-        force_crs_in: bool = False,
-        pyproj_always_xy: bool = False,
         benchmark: Optional[str] = None,
         use_process_pool: bool = True,
         verbose: int = False,
-        input_conn: str = "",
-        input_schema: str = "",
-        output_conn: str = "",
-        output_schema: str = "",
-        output_table: str = "",
     ) -> None:
         # create folder
 
@@ -393,11 +382,6 @@ class Converter:
         self.verbose = verbose
         self.benchmark = benchmark
         self.use_process_pool = use_process_pool
-        self.input_conn = input_conn
-        self.input_schema = input_schema
-        self.output_conn = output_conn
-        self.output_schema = output_schema
-        self.output_table = output_table
 
     def _assign_file_to_tilers(self, files: list[Path]) -> dict[bytes, list[Path]]:
         files_by_tiler_names: dict[bytes, list[Path]] = {}
@@ -490,11 +474,6 @@ class Converter:
                         tables_by_tiler_name[tiler.name],
                         working_dir / str(tiler.name),
                         out_folder,
-                        input_conn=self.input_conn,
-                        input_schema=self.input_schema,
-                        output_conn=self.output_conn,
-                        output_schema=self.output_schema,
-                        output_table=self.output_table,
                     )
             except Py3dtilesException as e:
                 shutil.rmtree(out_folder)
@@ -633,6 +612,17 @@ def _init_parser(
         help="Output table containing points in pg_pointcloud format.",
     )
     parser.add_argument(
+        "--output-pcid",
+        default=1,
+        help="pcid of the generated pgpointcloud patches",
+        type=int,
+    )
+    parser.add_argument(
+        "--output-column",
+        default="patch",
+        help="Name of the column containing the patches in the output table",
+    )
+    parser.add_argument(
         "--max-tile-size",
         "-s",
         required=False,
@@ -663,12 +653,12 @@ def _init_parser(
         type=int,
     )
     parser.add_argument(
-        "--srs_out",
+        "--srs-out",
         help="SRS to convert the output with (numeric part of the EPSG code)",
         type=str,
     )
     parser.add_argument(
-        "--srs_in", help="Override input SRS (numeric part of the EPSG code)", type=str
+        "--srs-in", help="Override input SRS (numeric part of the EPSG code)", type=str
     )
     parser.add_argument(
         "--benchmark", help="Print summary at the end of the process", type=str
@@ -705,6 +695,8 @@ def _main(args: argparse.Namespace) -> None:
             output_conn=args.output_conn,
             output_schema=args.output_schema,
             output_table=args.output_table,
+            output_column=args.output_column,
+            output_pcid=args.output_pcid,
             outfolder=args.tmp,
             overwrite=args.overwrite,
             jobs=args.jobs,

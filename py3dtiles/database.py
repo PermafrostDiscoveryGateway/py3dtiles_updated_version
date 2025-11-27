@@ -5,7 +5,7 @@ import numpy as np
 import numpy.typing as npt
 import psycopg
 from psycopg.rows import dict_row
-from psycopg.sql import SQL, Composed, Identifier
+from psycopg.sql import SQL, Composed, Identifier, Literal
 
 
 class PostgreSQLClient:
@@ -18,10 +18,6 @@ class PostgreSQLClient:
             SELECT tablename
             FROM pg_catalog.pg_tables
             WHERE schemaname = %s
-            -- AND tablename = 'e201500800_002'
-            -- AND tablename = 's200906400_001'
-            -- AND tablename = 'e199702500_001'
-            -- AND tablename = 's202200700_002'
             ORDER BY tablename
             -- LIMIT 5
         """
@@ -45,7 +41,9 @@ class PostgreSQLClient:
         result = self.execute_query(query, (table_name,))
         return result[0]["pk_tethys"] if result else ""
 
-    def create_output_table_sonde(self, schema_name: str, table_name: str) -> None:
+    def create_output_table_sonde(
+        self, schema_name: str, table_name: str, column_name: str, pcid: int
+    ) -> None:
         query = SQL(
             """
             CREATE SCHEMA IF NOT EXISTS {schema}
@@ -64,24 +62,31 @@ class PostgreSQLClient:
             """
             CREATE TABLE {schema}.{table} (
                 id SERIAL PRIMARY KEY,
-                patch pcpatch(1)
+                {column} pcpatch({pcid})
             );
-        """
-        ).format(schema=Identifier(schema_name), table=Identifier(table_name))
-        self.execute_query(query, commit=True)
-
-    def create_index_output_table_sonde(
-        self, schema_name: str, table_name: str
-    ) -> None:
-        query = SQL(
-            """
-            CREATE INDEX IF NOT EXISTS sonde_patch_idx
-            ON {schema}.{table}
-            USING GIST ((patch::geometry));
         """
         ).format(
             schema=Identifier(schema_name),
             table=Identifier(table_name),
+            column=Identifier(column_name),
+            pcid=Literal(pcid),
+        )
+        self.execute_query(query, commit=True)
+
+    def create_index_output_table_sonde(
+        self, schema_name: str, table_name: str, column_name: str
+    ) -> None:
+        query = SQL(
+            """
+            CREATE INDEX IF NOT EXISTS {index_name}
+            ON {schema}.{table}
+            USING GIST (({column}::geometry));
+        """
+        ).format(
+            index_name=Identifier(f"{schema_name}_{table_name}_{column_name}_idx"),
+            schema=Identifier(schema_name),
+            table=Identifier(table_name),
+            column=Identifier(column_name),
         )
         self.execute_query(query, commit=True)
 
@@ -89,28 +94,29 @@ class PostgreSQLClient:
         self,
         schema_name: str,
         table_name: str,
+        column_name: str,
+        pcid: int,
         pk_tethys: int,
         coords: npt.NDArray[np.float32],
-        pcid: int = 1,
     ) -> None:
         flat_values: list[float] = []
         for coord in coords:
             # print("coord", coord)
             x, y, z = coord
-            flat_values.extend([pk_tethys, x, y, z])
+            flat_values.extend([float(e) for e in [pk_tethys, x, y, z]])
 
         query = SQL(
             """
-            INSERT INTO {schema}.{table} (patch)
-            VALUES (PC_MakePatch(%s, ARRAY[{array}]));
+            INSERT INTO {schema}.{table} ({column})
+            VALUES (PC_MakePatch(%s, %s))
         """
         ).format(
             schema=Identifier(schema_name),
             table=Identifier(table_name),
-            array=SQL(",".join(map(str, flat_values))),
+            column=Identifier(column_name),
         )
 
-        params = (pcid,)
+        params = (pcid, flat_values)
 
         self.execute_query(query, params, commit=True)
 

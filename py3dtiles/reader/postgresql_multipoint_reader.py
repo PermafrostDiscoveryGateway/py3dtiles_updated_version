@@ -72,14 +72,9 @@ def run(
     offset_scale: OffsetScaleType,
     portion: PortionItemType,
     transformer: Optional[Transformer],
-    color_scale: Optional[float],
-    with_rgb: bool,
     extra_fields: list[ExtraFieldsDescription],
     input_conn: str,
     input_schema: str,
-    output_conn: str,
-    output_schema: str,
-    output_table: str,
 ) -> Iterator[
     tuple[
         npt.NDArray[np.float32],

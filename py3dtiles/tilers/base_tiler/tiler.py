@@ -63,11 +63,6 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
         files_tables: Union[list[Path], list[str]],
         working_dir: Path,
         out_folder: Path,
-        input_conn: str = "",
-        input_schema: str = "",
-        output_conn: str = "",
-        output_schema: str = "",
-        output_table: str = "",
     ) -> None:
         """
         This method will be called first by convert to initialize the conversion
