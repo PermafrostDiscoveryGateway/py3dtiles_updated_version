@@ -106,9 +106,9 @@ L'exécutable `tethys_tiler` est un outil en ligne de commande. L'aide est dispo
 
 ```sh
 tethys_tiler \
-    --input-conn "postgresql://augustin@localhost:15436/tethys_source" \
+    --input-conn "postgresql://user:pass@localhost:15436/tethys_source" \
     --input-schema sonde_decoupe \
-    --output-conn "postgresql://augustin@localhost:15436/tethys_cible" \
+    --output-conn "postgresql://user:pass@localhost:15436/tethys_cible" \
     --output-schema public \
     --output-table sonde
 ```
@@ -117,7 +117,7 @@ Cette commande transformera toutes les colonnes `geom` des tables multipoint pr�
 
 Il est possible de personnaliser le `pcid` avec `--output-pcid` et le nom de la colonne de sortie avec `--output-column`.
 
-La forme de la `connection string` est `postgresql://<user>@<host>:<port>/<dbname>`.
+La forme de la `connection string` est `postgresql://<user>:<pass>@<host>:<port>/<dbname>`.
 
 Si il y a un besoin de reprojection, les arguments `--srs_in`, et `--srs_out` peuvent être utilisés.
 
