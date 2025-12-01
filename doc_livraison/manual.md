@@ -4,7 +4,7 @@ subtitle: Accord-cadre 21AC12
 tags: shom
 use_bulletpoints: true
 numbersections: true
-version: 1
+version: 1.1
 section-own-page: true
 ---
 
