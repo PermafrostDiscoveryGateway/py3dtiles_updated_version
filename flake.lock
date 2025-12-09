@@ -20,16 +20,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1761563373,
-        "narHash": "sha256-5VuXAYjbian37ApWHzACBW6Xwle4ZQYQGQSTwzgrlvA=",
-        "owner": "autra",
+        "lastModified": 1764983851,
+        "narHash": "sha256-y7RPKl/jJ/KAP/VKLMghMgXTlvNIJMHKskl8/Uuar7o=",
+        "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "637b0690613a3687b99cc551b28db9bec0127234",
+        "rev": "d9bc5c7dceb30d8d6fafa10aeb6aa8a48c218454",
         "type": "github"
       },
       "original": {
-        "owner": "autra",
-        "ref": "postgresql_pgpointcloud",
+        "owner": "nixos",
+        "ref": "nixos-25.11",
         "repo": "nixpkgs",
         "type": "github"
       }

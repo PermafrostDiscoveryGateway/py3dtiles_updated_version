@@ -1,7 +1,7 @@
 {
   description = "A demo of sqlite-web and multiple postgres services";
   inputs = {
-    nixpkgs.url = "github:autra/nixpkgs/postgresql_pgpointcloud";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
     flake-parts.url = "github:hercules-ci/flake-parts";
     systems.url = "github:nix-systems/default";
     process-compose-flake.url = "github:Platonic-Systems/process-compose-flake";
