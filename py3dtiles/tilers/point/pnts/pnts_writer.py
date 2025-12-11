@@ -47,7 +47,7 @@ def points_to_pgpointcloud_database(
     output_pcid: int,
     output_column: str,
     points: npt.NDArray[np.float32],
-    pk_tethys: int,
+    pk_tethys: npt.NDArray[np.int32],
 ) -> tuple[int, None]:
     """Insert points into a PostgreSQL database using the pgpointcloud format.
 
@@ -104,7 +104,7 @@ def node_to_pnts(
         xyzw = np.hstack((xyz, np.ones((xyz.shape[0], 1), dtype=xyz.dtype)))
         xyz = np.dot(xyzw, transformer_array.astype(xyz.dtype))[:, :3]
 
-        pk_tethys = points.extra_fields["pk_tethys"][0]
+        pk_tethys = points.extra_fields["pk_tethys"]
         point_nb, _ = points_to_pgpointcloud_database(
             output_conn=output_conn,
             output_schema=output_schema,

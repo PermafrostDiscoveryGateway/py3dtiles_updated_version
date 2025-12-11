@@ -96,14 +96,14 @@ class PostgreSQLClient:
         table_name: str,
         column_name: str,
         pcid: int,
-        pk_tethys: int,
+        pk_tethys: npt.NDArray[np.int32],
         coords: npt.NDArray[np.float32],
     ) -> None:
         flat_values: list[float] = []
-        for coord in coords:
+        for coord, pk in zip(coords, pk_tethys):
             # print("coord", coord)
             x, y, z = coord
-            flat_values.extend([float(e) for e in [pk_tethys, x, y, z]])
+            flat_values.extend([float(e) for e in [pk, x, y, z]])
 
         query = SQL(
             """
