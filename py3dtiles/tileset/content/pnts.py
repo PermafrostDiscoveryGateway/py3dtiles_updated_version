@@ -122,6 +122,8 @@ class Pnts(TileContent):
         :param extra_fields: a dict of extra arrays to include in the batch_table. The dict keys are the name of the fields, the values are 1D np arrays containing values for each field.
         """
         positions = points.positions.ravel()
+        if positions.dtype == np.float64:
+            positions = positions.astype(np.float32)
         count = len(positions) // 3
 
         colors = None

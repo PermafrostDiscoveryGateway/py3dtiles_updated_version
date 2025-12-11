@@ -17,7 +17,7 @@ class Points:
     `extra_fields` should be a dict. The property name is the field name, the values is a flat array of values
     """
 
-    positions: npt.NDArray[Union[np.float32, np.uint16]]
+    positions: npt.NDArray[Union[np.float64, np.float32, np.uint16]]
     # colors is an array of RGB triplet
     colors: Optional[npt.NDArray[Union[np.uint8, np.uint16]]]
     # etc...
@@ -25,7 +25,7 @@ class Points:
 
     def __init__(
         self,
-        positions: npt.NDArray[Union[np.float32, np.uint16]],
+        positions: npt.NDArray[Union[np.float64, np.float32, np.uint16]],
         colors: Optional[npt.NDArray[Union[np.uint8, np.uint16]]] = None,
         extra_fields: Optional[dict[str, npt.NDArray[Any]]] = None,
     ):

@@ -46,7 +46,7 @@ def points_to_pgpointcloud_database(
     output_table: str,
     output_pcid: int,
     output_column: str,
-    points: npt.NDArray[np.float32],
+    points: npt.NDArray[np.float64],
     pk_tethys: npt.NDArray[np.int32],
 ) -> tuple[int, None]:
     """Insert points into a PostgreSQL database using the pgpointcloud format.
@@ -67,14 +67,13 @@ def points_to_pgpointcloud_database(
     :rtype: int, None
     """
     with PostgreSQLClient(output_conn) as db:
-        coords = points.astype(np.float32, copy=False)
         db.insert_points(
             schema_name=output_schema,
             table_name=output_table,
             column_name=output_column,
             pcid=output_pcid,
             pk_tethys=pk_tethys,
-            coords=coords,
+            coords=points,
         )
 
     return len(points), None
@@ -115,6 +114,6 @@ def node_to_pnts(
             pk_tethys=pk_tethys,
         )
     else:
-        point_nb, _ = points_to_pnts_file(out_folder, name, points)
+        raise ValueError(f"pk_tethys not found in extra_fields")
 
     return point_nb

@@ -18,11 +18,11 @@ from py3dtiles.tilers.point.node.distance import xyz_to_key
     ],
 )
 def test_xyz_to_key(
-    xyz: npt.NDArray[np.float32], cell_count: npt.NDArray[np.int32], expected: list[int]
+    xyz: npt.NDArray[np.float64], cell_count: npt.NDArray[np.int32], expected: list[int]
 ) -> None:
     # simple case: 1 cell, size of 0, no offset
-    aabb_min = np.array([0, 0, 0], dtype=np.float32)
-    inv_aabb_size = np.array([1.0, 1.0, 1.0], dtype=np.float32)
+    aabb_min = np.array([0, 0, 0], dtype=np.float64)
+    inv_aabb_size = np.array([1.0, 1.0, 1.0], dtype=np.float64)
 
     assert_array_equal(
         xyz_to_key(xyz, cell_count, aabb_min, inv_aabb_size),
@@ -33,9 +33,9 @@ def test_xyz_to_key(
 
 
 def test_xyz_to_key_benchmark(
-    benchmark: BenchmarkFixture, xyz: npt.NDArray[np.float32]
+    benchmark: BenchmarkFixture, xyz: npt.NDArray[np.float64]
 ) -> None:
     cell_count: npt.NDArray[np.int32] = np.array([1, 1, 1], dtype=np.int32)
-    aabb_min = np.array([0, 0, 0], dtype=np.float32)
-    inv_aabb_size = np.array([1.0, 1.0, 1.0], dtype=np.float32)
+    aabb_min = np.array([0, 0, 0], dtype=np.float64)
+    inv_aabb_size = np.array([1.0, 1.0, 1.0], dtype=np.float64)
     benchmark(xyz_to_key, xyz, cell_count, aabb_min, inv_aabb_size)

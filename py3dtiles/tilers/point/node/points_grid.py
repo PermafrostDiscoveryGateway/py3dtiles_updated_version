@@ -35,14 +35,14 @@ T = TypeVar(
 @njit(fastmath=True, cache=True)  # type: ignore [untyped-decorator]
 def _insert(
     keys: npt.NDArray[np.int32],
-    cells_xyz: list[npt.NDArray[np.float32 | np.uint16]],
+    cells_xyz: list[npt.NDArray[np.float64 | np.uint16]],
     cells_rgb: list[npt.NDArray[np.uint8 | np.uint16]] | None,
     cell_count: npt.NDArray[np.int32],
-    xyz: npt.NDArray[np.float32 | np.uint16],
+    xyz: npt.NDArray[np.float64 | np.uint16],
     rgb: npt.NDArray[np.uint8 | np.uint16] | None,
     spacing: float,
 ) -> tuple[
-    npt.NDArray[np.float32],
+    npt.NDArray[np.float64],
     npt.NDArray[np.uint8] | None,
     npt.NDArray[np.bool_],
     npt.NDArray[np.bool_],
@@ -116,7 +116,7 @@ class Grid:
         )
         self.spacing = spacing * spacing
 
-        self.cells_xyz: list[npt.NDArray[np.uint16 | np.float32]] = []
+        self.cells_xyz: list[npt.NDArray[np.uint16 | np.float64]] = []
         self.cells_rgb: list[npt.NDArray[np.uint8 | np.uint16]] | None = None
         if include_rgb:
             self.cells_rgb = []
@@ -124,7 +124,7 @@ class Grid:
             f.name: [] for f in extra_fields
         }
         for _ in range(self.max_key_value):
-            self.cells_xyz.append(np.zeros((0, 3), dtype=np.float32))
+            self.cells_xyz.append(np.zeros((0, 3), dtype=np.float64))
             if self.cells_rgb is not None:
                 self.cells_rgb.append(np.zeros((0, 3), dtype=np.uint8))
             for f in extra_fields:
@@ -155,13 +155,13 @@ class Grid:
 
     def insert(
         self,
-        aabmin: npt.NDArray[np.float32],
-        inv_aabb_size: npt.NDArray[np.float32],
-        xyz: npt.NDArray[np.float32 | np.uint16],
+        aabmin: npt.NDArray[np.float64],
+        inv_aabb_size: npt.NDArray[np.float64],
+        xyz: npt.NDArray[np.float64 | np.uint16],
         rgb: npt.NDArray[np.uint8 | np.uint16] | None,
         extra_fields: dict[str, npt.NDArray[T]],
     ) -> tuple[
-        npt.NDArray[np.float32],
+        npt.NDArray[np.float64],
         npt.NDArray[np.uint8] | None,
         dict[
             str,
@@ -220,9 +220,9 @@ class Grid:
 
     def init_cells(
         self,
-        aabmin: npt.NDArray[np.float32],
-        inv_aabb_size: npt.NDArray[np.float32],
-        xyz: npt.NDArray[np.float32 | np.uint16],
+        aabmin: npt.NDArray[np.float64],
+        inv_aabb_size: npt.NDArray[np.float64],
+        xyz: npt.NDArray[np.float64 | np.uint16],
         rgb: npt.NDArray[np.uint8 | np.uint16] | None,
         extra_fields: dict[str, npt.NDArray[Any]],
     ) -> None:
@@ -253,9 +253,9 @@ class Grid:
 
     def balance(
         self,
-        aabb_size: npt.NDArray[np.float32],
-        aabmin: npt.NDArray[np.float32],
-        inv_aabb_size: npt.NDArray[np.float32],
+        aabb_size: npt.NDArray[np.float64],
+        aabmin: npt.NDArray[np.float64],
+        inv_aabb_size: npt.NDArray[np.float64],
     ) -> None:
         t = aabb_size_to_subdivision_type(aabb_size)
         self.cell_count[0] += 1
@@ -279,7 +279,7 @@ class Grid:
         for f in self.cells_extra_fields:
             self.cells_extra_fields[f] = []
         for _ in range(self.max_key_value):
-            self.cells_xyz.append(np.zeros((0, 3), dtype=np.float32))
+            self.cells_xyz.append(np.zeros((0, 3), dtype=np.float64))
             if self.cells_rgb:
                 self.cells_rgb.append(np.zeros((0, 3), dtype=np.uint8))
             for f, arr in self.cells_extra_fields.items():

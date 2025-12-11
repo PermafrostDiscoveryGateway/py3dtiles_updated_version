@@ -77,7 +77,7 @@ def run(
     input_schema: str,
 ) -> Iterator[
     tuple[
-        npt.NDArray[np.float32],
+        npt.NDArray[np.float64],
         Optional[npt.NDArray[np.uint8]],
         dict[str, npt.NDArray[Any]],
     ],
@@ -102,7 +102,7 @@ def run(
             if not rows:
                 break
 
-            points = np.zeros((len(rows), 3), dtype=np.float32)
+            points = np.zeros((len(rows), 3), dtype=np.float64)
 
             for i, row in enumerate(rows):
                 points[i, 0] = row["x"]
@@ -123,7 +123,7 @@ def run(
             if offset_scale[2] is not None:
                 coords = np.dot(coords, offset_scale[2])
 
-            coords = np.ascontiguousarray(coords.astype(np.float32))
+            coords = np.ascontiguousarray(coords.astype(np.float64))
 
             # Pas de gestion de colors, intensity, classification dans cette version
             colors = np.empty((coords.shape[0], 3), dtype=np.uint8)

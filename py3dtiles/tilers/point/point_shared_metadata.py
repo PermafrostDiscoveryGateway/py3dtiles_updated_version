@@ -15,7 +15,7 @@ class PointSharedMetadata(SharedMetadata):
     transformer: Optional[Transformer]
     root_aabb: npt.NDArray[np.float64]
     root_spacing: float
-    scale: npt.NDArray[np.float32]
+    scale: npt.NDArray[np.float64]
     out_folder: Path
     write_rgb: bool
     color_scale: Optional[float]

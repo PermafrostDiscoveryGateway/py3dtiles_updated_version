@@ -109,7 +109,7 @@ class Node:
     def __init__(
         self,
         name: bytes,
-        aabb: npt.NDArray[np.float64 | np.float32],
+        aabb: npt.NDArray[np.float64 | np.float64],
         spacing: float,
         include_rgb: bool,
         extra_fields: list[ExtraFieldsDescription],
@@ -117,7 +117,7 @@ class Node:
         super().__init__()
         self.name = name
         self.aabb = aabb.astype(
-            np.float32
+            np.float64
         )  # TODO remove astype once the whole typing is done (and once data type issues on numpy arrays are fixed).
         self.aabb_size = np.maximum(self.aabb[1] - self.aabb[0], MIN_POINT_SIZE)
         self.inv_aabb_size = 1.0 / self.aabb_size
@@ -253,7 +253,7 @@ class Node:
                 pending_xyz_arr,
                 np.array(
                     [self.aabb_center[0], self.aabb_center[1], self.aabb[1][2]],
-                    dtype=np.float32,
+                    dtype=np.float64,
                 ),
             )
         else:

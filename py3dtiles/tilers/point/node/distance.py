@@ -6,7 +6,7 @@ from numba import njit
 
 
 @njit(
-    "boolean(float32[:,:], float32[:], float32)", fastmath=True, nogil=True, cache=True
+    "boolean(float64[:,:], float64[:], float64)", fastmath=True, nogil=True, cache=True
 )
 def is_point_far_enough(points, tested_point, squared_min_distance):  # pragma: no cover
     nbp = points.shape[0]
@@ -29,7 +29,7 @@ def xyz_to_child_index(xyz, aabb_center):  # pragma: no cover
 
 
 @njit(
-    "int32[:](float32[:,:], int32[:], float32[:], float32[:])",
+    "int32[:](float64[:,:], int32[:], float64[:], float64[:])",
     cache=True,
     nogil=True,
 )

@@ -97,7 +97,7 @@ class PostgreSQLClient:
         column_name: str,
         pcid: int,
         pk_tethys: npt.NDArray[np.int32],
-        coords: npt.NDArray[np.float32],
+        coords: npt.NDArray[np.float64],
     ) -> None:
         flat_values: list[float] = []
         for coord, pk in zip(coords, pk_tethys):

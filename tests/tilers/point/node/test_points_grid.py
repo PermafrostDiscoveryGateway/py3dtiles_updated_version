@@ -5,9 +5,9 @@ from py3dtiles.tilers.point.node.points_grid import Grid
 
 
 def test_init_cells() -> None:
-    aabbmin = np.array([0, 0, 0], dtype=np.float32)
-    inv_aabb_size = np.array([1, 1, 1], dtype=np.float32)
-    xyz = np.array([[0, 0, 0], [1, 1, 1]], dtype=np.float32)
+    aabbmin = np.array([0, 0, 0], dtype=np.float64)
+    inv_aabb_size = np.array([1, 1, 1], dtype=np.float64)
+    xyz = np.array([[0, 0, 0], [1, 1, 1]], dtype=np.float64)
 
     grid = Grid(3, False, [])
 

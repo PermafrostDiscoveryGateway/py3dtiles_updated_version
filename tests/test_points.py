@@ -13,14 +13,14 @@ from py3dtiles.typing import ExtraFieldsDescription
 from py3dtiles.utils import compute_spacing, node_name_to_path
 
 # test point
-xyz = np.array([[0.25, 0.25, 0.25]], dtype=np.float32)
-to_insert = np.array([[0.25, 0.25, 0.25]], dtype=np.float32)
-xyz2 = np.array([[0.6, 0.6, 0.6]], dtype=np.float32)
+xyz = np.array([[0.25, 0.25, 0.25]], dtype=np.float64)
+to_insert = np.array([[0.25, 0.25, 0.25]], dtype=np.float64)
+xyz2 = np.array([[0.6, 0.6, 0.6]], dtype=np.float64)
 rgb = np.array([[1, 2, 3]], dtype=np.uint8)
 classification = np.array([[4]], dtype=np.uint8)
 intensity = np.array([[5]], dtype=np.uint8)
 sample_points = np.array(
-    [[x / 30, x / 30, x / 30] for x in range(30)], dtype=np.float32
+    [[x / 30, x / 30, x / 30] for x in range(30)], dtype=np.float64
 )
 
 
@@ -118,7 +118,7 @@ def test_grid_insert_many_points() -> None:
         val1 = 2 * i
         val2 = 2 * i + 1
         xyz = np.array(
-            [[val1, val1, val1], [val2, val2, val2]], dtype=np.dtype(np.float32)
+            [[val1, val1, val1], [val2, val2, val2]], dtype=np.dtype(np.float64)
         )
         rgb = np.array(
             [[val1 % 256, 0, 0], [0, val2 % 256, 0]], dtype=np.dtype(np.uint8)
@@ -235,7 +235,7 @@ def test_is_point_far_enough() -> None:
             [0.2, 0.2, 0.2],
             [0.4, 0.4, 0.4],
         ],
-        dtype=np.dtype(np.float32),
+        dtype=np.dtype(np.float64),
     )
     assert not is_point_far_enough(points, xyz.ravel(), 0.25**2)
     assert is_point_far_enough(points, xyz2.ravel(), 0.25**2)

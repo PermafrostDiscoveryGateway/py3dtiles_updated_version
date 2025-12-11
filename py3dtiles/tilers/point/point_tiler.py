@@ -100,7 +100,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
     verbosity: int
     file_info: dict[str, Any]
     root_aabb: npt.NDArray[np.float64]
-    root_scale: npt.NDArray[np.float32]
+    root_scale: npt.NDArray[np.float64]
     root_spacing: float
     node_store: SharedNodeStore
     state: PointState
@@ -475,7 +475,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
     def get_root_aabb(
         self, original_aabb: npt.NDArray[np.float64]
-    ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float32], float]:
+    ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], float]:
         base_spacing = compute_spacing(original_aabb)
         if base_spacing > 10:
             root_scale = np.array([0.01, 0.01, 0.01])
@@ -682,7 +682,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                 MIN_POINT_SIZE,
                 self.root_aabb[1] - self.root_aabb[0],
             )
-        ).astype(np.float32)
+        ).astype(np.float64)
         for child_num in range(8):
             tile_path = node_name_to_path(
                 self.out_folder, str(child_num).encode("ascii"), ".pnts"
@@ -692,7 +692,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
 
                 fth = tile_content.body.feature_table.header
                 xyz = tile_content.body.feature_table.body.position.view(
-                    np.float32
+                    np.float64
                 ).reshape((fth.points_length, 3))
                 if self.rgb:
                     tile_color = tile_content.body.feature_table.body.color
@@ -716,7 +716,7 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
                     extra_fields[item] = arr
 
                 root_node.grid.insert(
-                    self.root_aabb[0].astype(np.float32),
+                    self.root_aabb[0].astype(np.float64),
                     inv_aabb_size,
                     xyz.copy(),
                     rgb,

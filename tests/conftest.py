@@ -549,7 +549,7 @@ def complex_polygon() -> PolygonType:
 
 
 @fixture
-def xyz() -> npt.NDArray[np.float32]:
+def xyz() -> npt.NDArray[np.float64]:
     return np.array(
         [
             [0, 0, 0],
@@ -562,7 +562,7 @@ def xyz() -> npt.NDArray[np.float32]:
             [0.75, 0.25, 0.5],
             [0.25, 0.75, 1],
         ],
-        dtype=np.float32,
+        dtype=np.float64,
     )
 
 
