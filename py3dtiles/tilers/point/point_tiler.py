@@ -737,36 +737,6 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         else:
             pool_executor = None
 
-        if not self.shared_metadata.output_conn:
-            root_tile = Node.create_child_node_from_parent(
-                b"",
-                self.root_aabb,
-                self.root_spacing,
-                self.shared_metadata.write_rgb,
-                self.shared_metadata.extra_fields_to_include,
-            ).to_tileset(self.out_folder, self.root_scale, None, 0, pool_executor)
-
-            if root_tile is None:
-                raise RuntimeError(
-                    "root_tileset cannot be None here. This is likely a tiler bug."
-                )
-
-            root_tile.transform = transform.reshape(16, order="F")
-            root_tile.set_refine_mode(
-                "REPLACE"
-            )  # The root tile is in the "REPLACE" refine mode
-            # And children with the "ADD" refine mode
-            # No need to set this property in their children, they will take the parent value if it is not present
-            for child in root_tile.children:
-                child.set_refine_mode("ADD")
-
-            geometric_error = (
-                np.linalg.norm(self.root_aabb[1] - self.root_aabb[0])
-                / self.root_scale[0]
-            )
-            tileset = TileSet(geometric_error=geometric_error)
-            tileset.root_tile = root_tile
-            return tileset
         if pool_executor is not None:
             pool_executor.shutdown()
         return TileSet()

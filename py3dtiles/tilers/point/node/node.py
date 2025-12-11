@@ -1,30 +1,22 @@
 from __future__ import annotations
 
 import copy
-import json
 import pickle
 from collections.abc import Generator, Iterator
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict, TypeVar
 
 import numpy as np
 import numpy.typing as npt
 
-from py3dtiles.exceptions import TilerException
 from py3dtiles.points import Points
 from py3dtiles.tilers.point.pnts import MIN_POINT_SIZE
-from py3dtiles.tilers.point.pnts.pnts_writer import points_to_pnts_file
-from py3dtiles.tileset.bounding_volume_box import BoundingVolumeBox
-from py3dtiles.tileset.content import read_binary_tile_content
-from py3dtiles.tileset.content.pnts_feature_table import SemanticPoint
 from py3dtiles.tileset.tile import Tile
 from py3dtiles.tileset.tileset import TileSet
 from py3dtiles.typing import ExtraFieldsDescription
 from py3dtiles.utils import (
     SubdivisionType,
     aabb_size_to_subdivision_type,
-    node_name_to_path,
     split_aabb,
 )
 
@@ -37,12 +29,6 @@ if TYPE_CHECKING:
     from .node_catalog import NodeCatalog
 
     _T = TypeVar("_T", bound=npt.NBitBase)
-
-
-def node_to_tileset(
-    args: tuple[Node, Path, npt.NDArray[np.float32], Node | None, int],
-) -> Tile | None:
-    return args[0].to_tileset(args[1], args[2], args[3], args[4], None)
 
 
 class DummyNodeDictType(TypedDict):
@@ -332,167 +318,6 @@ class Node:
     def get_child_names(self) -> Generator[bytes]:
         for number_child in range(8):
             yield f"{self.name.decode('ascii')}{number_child}".encode("ascii")
-
-    def to_tileset(
-        self,
-        folder: Path,
-        scale: npt.NDArray[np.float32],
-        parent_node: Node | None = None,
-        depth: int = 0,
-        pool_executor: ProcessPoolExecutor | None = None,
-    ) -> Tile | None:
-        # create child tileset parts
-        # if their size is below of 100 points, they will be merged in this node.
-        children_tileset_parts: list[Tile] = []
-        parameter_to_compute: list[
-            tuple[Node, Path, npt.NDArray[np.float32], Node, int]
-        ] = []
-        for child_name in self.get_child_names():
-            child_node = Node.create_child_node_from_parent(
-                child_name, self.aabb, self.spacing, self.include_rgb, self.extra_fields
-            )
-            child_pnts_path = node_name_to_path(folder, child_name, ".pnts")
-
-            if child_pnts_path.exists():
-                # multi thread is only allowed on nodes where there are no prune
-                # a simple rule is: only is there is not a parent node
-                if pool_executor and parent_node is None:
-                    parameter_to_compute.append(
-                        (child_node, folder, scale, self, depth + 1)
-                    )
-                else:
-                    children_tileset_part = child_node.to_tileset(
-                        folder, scale, self, depth + 1
-                    )
-                    if (
-                        children_tileset_part is not None
-                    ):  # return None if the child has been merged
-                        children_tileset_parts.append(children_tileset_part)
-
-        if pool_executor and parent_node is None:
-            children_tileset_parts = [
-                t
-                for t in pool_executor.map(node_to_tileset, parameter_to_compute)
-                if t is not None
-            ]
-
-        pnts_path = node_name_to_path(folder, self.name, ".pnts")
-        tile_content = read_binary_tile_content(pnts_path)
-        fth = tile_content.body.feature_table.header
-        xyz = tile_content.body.feature_table.body.position.reshape((-1, 3))
-
-        # check if this node should be merged in the parent.
-        prune = False  # prune only if the node is a leaf
-
-        # If this child is small enough, merge in the current tile
-        if parent_node is not None and depth > 1 and fth.points_length < 100:
-            parent_pnts_path = node_name_to_path(folder, parent_node.name, ".pnts")
-            parent_tile = read_binary_tile_content(parent_pnts_path)
-            parent_fth = parent_tile.body.feature_table.header
-
-            parent_xyz = parent_tile.body.feature_table.body.position.reshape(
-                (parent_fth.points_length, 3)
-            )
-
-            if (
-                parent_fth.colors != SemanticPoint.NONE
-                and parent_tile.body.feature_table.body.color is not None
-            ):
-                parent_rgb = parent_tile.body.feature_table.body.color.reshape((-1, 3))
-            else:
-                parent_rgb = None
-
-            parent_extra_fields = {}
-            for field in parent_tile.body.batch_table.header.data:
-                parent_extra_fields[field] = (
-                    parent_tile.body.batch_table.get_binary_property(field)
-                )
-
-            # update aabb based on real values
-            parent_bounding_volume = BoundingVolumeBox.from_points(parent_xyz)
-
-            parent_xyz = np.concatenate((parent_xyz, xyz))
-
-            if fth.colors != SemanticPoint.NONE:
-                if tile_content.body.feature_table.body.color is None:
-                    raise TilerException(
-                        "If the parent has color data, the children must also have color data."
-                    )
-                parent_rgb = np.concatenate(
-                    (
-                        parent_rgb,
-                        tile_content.body.feature_table.body.color.reshape((-1, 3)),
-                    )
-                )
-
-            for field in tile_content.body.batch_table.header.data:
-                parent_extra_fields[field] = np.concatenate(
-                    (
-                        parent_extra_fields[field],
-                        tile_content.body.batch_table.get_binary_property(field),
-                    )
-                )
-
-            # update aabb
-            xyz_float = xyz.view(np.float32)
-            new_bounding_volume_box = BoundingVolumeBox.from_points(xyz_float)
-
-            parent_bounding_volume.add(new_bounding_volume_box)
-
-            parent_pnts_path.unlink()
-            points_to_pnts_file(
-                folder,
-                parent_node.name,
-                Points(
-                    positions=parent_xyz,
-                    colors=parent_rgb,
-                    extra_fields=parent_extra_fields,
-                ),
-            )
-            pnts_path.unlink()
-            prune = True
-
-        content_uri = None
-        if not prune:
-            content_uri = pnts_path.relative_to(folder)
-            xyz_float = xyz.view(np.float32)
-
-            # update aabb based on real values
-            bounding_box = BoundingVolumeBox.from_points(xyz_float)
-
-        else:
-            # if it is a leaf that should be pruned
-            if not children_tileset_parts:
-                return None
-
-            # recompute the aabb in function of children
-            bounding_box = BoundingVolumeBox()
-            for child_tileset_part in children_tileset_parts:
-                if child_tileset_part.bounding_volume is not None:
-                    bounding_box.add(child_tileset_part.bounding_volume)
-
-        if bounding_box is None:
-            raise TilerException("bounding_box shouldn't be None")
-
-        tile: Tile = Tile(
-            geometric_error=10 * self.spacing / scale[0], bounding_volume=bounding_box
-        )
-        if content_uri is not None:
-            tile.content_uri = content_uri
-
-        if children_tileset_parts:
-            tile.children = children_tileset_parts
-        else:
-            tile.geometric_error = 0.0
-
-        if (
-            len(self.name) > 0
-            and children_tileset_parts
-            and len(json.dumps(tile.to_dict())) > 100000
-        ):
-            tile = split_tileset(tile, self.name.decode(), folder)
-
-        return tile
 
 
 def split_tileset(tile: Tile, split_name: str, folder: Path) -> Tile:
