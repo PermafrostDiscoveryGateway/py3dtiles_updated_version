@@ -449,7 +449,10 @@ class Converter:
                 if tiler.name not in paths_by_tiler_name:
                     continue
 
+                start_time = None
                 while True:
+                    total_jobs = 0
+                    total_finished_jobs = 0
                     if (
                         not self.zmq_manager.can_queue_more_jobs()
                         or self.zmq_manager.socket.poll(timeout=0, flags=zmq.POLLIN)
@@ -473,6 +476,25 @@ class Converter:
                     # if at this point we have no work in progress => we're done
                     if self.zmq_manager.are_all_processes_idle():
                         break
+
+                    tiler_jobs, tiler_finished_jobs = tiler.get_summary()
+                    total_jobs += tiler_jobs
+                    total_finished_jobs += tiler_finished_jobs
+
+                    if total_finished_jobs > 0:
+                        if start_time is None:
+                            start_time = time.time()
+                        now = time.time() - start_time
+                        percent = round(
+                            100 * total_finished_jobs / total_jobs,
+                            2,
+                        )
+                        time_left = (100 - percent) * now / (percent + 0.001)
+                        print(
+                            f"\r{tiler.name}: {percent:>6} % in {round(now)} sec [est. time left: {round(time_left)} sec]      ",
+                            end="",
+                            flush=True,
+                        )
 
                     tiler.memory_control()
 
