@@ -360,6 +360,9 @@ class PointTiler(Tiler[PointSharedMetadata, PointTilerWorker]):
         print(f"  - original aabb: {self.original_aabb}")
         print(f"  - scale: {self.root_scale}")
 
+    def get_summary(self) -> tuple[int, int]:
+        return self.files_info["point_count"], self.state.processed_points
+
     def send_file_to_read(self) -> tuple[bytes, list[bytes]]:
         if self.verbosity >= 1:
             print(f"Submit next portion {self.state.point_cloud_file_parts[-1]}")

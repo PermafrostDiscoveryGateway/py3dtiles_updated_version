@@ -69,12 +69,14 @@ class IfcTiler(Tiler[IfcSharedMetadata, IfcTilerWorker]):
 
         self.files_being_read: list[Path] = []
         self.tiles_to_write: list[FilenameAndTileId] = []
+        self.tiles_count = 0
         self.cache_size = cache_size
 
         self.verbosity = verbosity
         self.number_of_jobs = number_of_jobs
 
         self.written_tiles_by_parent_id: dict[int, list[IfcTileInfo]] = {}
+        self.written_tiles_count = 0
         self.files_metadata: dict[str, FileMetadata] = {}
         # that's what we're going to build folks!
         self.root_tile = Tile()
@@ -142,6 +144,7 @@ class IfcTiler(Tiler[IfcSharedMetadata, IfcTilerWorker]):
         self.tiles_to_write.append(
             FilenameAndTileId(filename=filename, id_in_bytes=id_in_bytes)
         )
+        self.tiles_count += 1
         if self.verbosity >= 1:
             print("tiles_to_write", self.tiles_to_write)
 
@@ -149,6 +152,7 @@ class IfcTiler(Tiler[IfcSharedMetadata, IfcTilerWorker]):
         if parent_id not in self.written_tiles_by_parent_id:
             self.written_tiles_by_parent_id[parent_id] = []
         self.written_tiles_by_parent_id[parent_id].append(tile)
+        self.written_tiles_count += 1
 
     def create_root_tile(self, tile_metadata: IfcTileInfo) -> Tile:
         if tile_metadata.has_content:
@@ -282,3 +286,6 @@ class IfcTiler(Tiler[IfcSharedMetadata, IfcTilerWorker]):
 
     def memory_control(self) -> None:
         self.store.control_memory_usage(self.cache_size, self.verbosity)
+
+    def get_summary(self) -> tuple[int, int]:
+        return self.tiles_count, self.written_tiles_count

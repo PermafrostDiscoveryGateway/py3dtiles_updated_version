@@ -200,3 +200,9 @@ class Tiler(ABC, Generic[_SharedMetadataT, _TilerWorkerT]):
         """
         Prints benchmark info at the end of the conversion of this tiler and the writing of the tileset.
         """
+
+    @abstractmethod
+    def get_summary(self) -> tuple[int, int]:
+        """
+        get summary of jobs done / vs still to be done
+        """
